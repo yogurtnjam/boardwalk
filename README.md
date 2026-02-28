@@ -1,22 +1,39 @@
-# Boardwalk - Fashion E-Commerce Platform
+# Boardwalk — Fashion Discovery Platform
 
-- Board Walk is a fashion discovery platform that connects users with emerging brands based on aesthetic preferences and vibes. Instead of scrolling through thousands of products, users search by describing their desired aesthetic (e.g., "NYC streetwear", "coastal," etc.) and our platform curates personalized recommendations from independent designers and small brands.
-
+<!-- TODO: add team photo URL below -->
 ![Team Photo](Insert a Team Photo URL here)
-[*how?*](https://help.github.com/articles/about-readmes/#relative-links-and-image-paths-in-readme-files)
 
-- Sample mockup link: https://www.figma.com/design/ZBxPBGjTdqjZHwpHdcEdWO/BoardWalk-Figma?node-id=4-2&p=f&t=ABPJrpB5kyHJiavF-0
+Boardwalk helps you find shoppable pieces from emerging brands that match your aesthetic. Describe your style or pick a curated vibe pack, then browse 6+ product cards with real links to purchase. Save favorites and pin them to a weekly outfit planner.
 
-## Features
-- @TODO
+---
 
 ## Architecture
 
-**Frontend:**
-- React 18
-- Lucide React (icons)
-- SCSS styling
-- Component-based architecture
+```
+project-boardwalk/   ← this repo (frontend client)
+├── src/
+│   ├── components/  ← reusable UI components (Nav, ProductCard, etc.)
+│   ├── pages/       ← route-level views (Home, Search, Saved, Planner)
+│   ├── index.jsx    ← app entry point + React Router setup
+│   └── style.css    ← global styles (Tailwind directives + design tokens)
+├── index.html
+├── tailwind.config.js
+├── postcss.config.js
+└── vite.config.js
+```
+
+**Tech stack:**
+
+| Layer | Technology |
+|---|---|
+| UI framework | React 18 |
+| Routing | React Router v7 |
+| Styling | Tailwind CSS v3 |
+| Build tool | Vite |
+| HTTP client | Axios |
+| Persistence | Browser `localStorage` |
+
+---
 
 **Components:**
 - App: Main layout + navigation
@@ -33,31 +50,48 @@
 **Backend Stack:**
 - @TODO
 
-**Planned Endpoints:**
-- @TODO
+**Prerequisites:** Node.js 18+ and npm.
 
-**Data Models:**
-- Products (name, brand, price, images, tags/vibes)
-- Collections (curated product groups)
-
-## Setup
 ```bash
+# 1. Clone the repo
+git clone https://github.com/dartmouth-cs52/project-boardwalk.git
+cd project-boardwalk
+
+# 2. Install dependencies
 npm install
-npm run dev
+
+# 3. Start the dev server
+npm start
 ```
+
+The app will be available at **http://localhost:5173**.
+
+> The backend API lives in a separate `project-api` repo. Point `src/api/index.js` at the correct API URL once that server is running.
+
+---
 
 ## Deployment
 
-TBD - Will deploy to Render
+```bash
+# Build for production (outputs to dist/)
+npm run build
+
+# Preview the production build locally
+npm run preview
+```
+
+Deploy the contents of `dist/` to any static host (Netlify, Vercel, GitHub Pages, etc.).
+
+---
 
 ## Authors
 
-- Lui Kamoshita-Langan
-- Youmi Ji
-- Olivia Cong
-- Rahee Sikder
+<!-- TODO: fill in team members -->
+- TODO
+- TODO
+- TODO
+- TODO
 
 ## Acknowledgments
 
-- Figma for design generation
-- Lucide React for icons
+Built for CS52 — Dartmouth College.

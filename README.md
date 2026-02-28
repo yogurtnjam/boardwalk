@@ -35,7 +35,20 @@ project-boardwalk/   ← this repo (frontend client)
 
 ---
 
-## Setup
+**Components:**
+- App: Main layout + navigation
+- ProductCard: Product display card with stacked photo effect
+- Navbar: Top navigation
+- (More components TBD)
+
+**Pages:**
+- Search: Product search and discovery
+- Explore: Browse collections by aesthetic
+- My Page: User's saved collections
+- Settings: User preferences
+
+**Backend Stack:**
+- @TODO
 
 **Prerequisites:** Node.js 18+ and npm.
 

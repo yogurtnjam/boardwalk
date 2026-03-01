@@ -74,8 +74,8 @@ The app will be available at **http://localhost:5173**.
 
 | | URL |
 |---|---|
-| **Frontend (dev)** | https://boardwalk-frontend.onrender.com |
-| **API server** | https://boardwalk-api.onrender.com |
+| **Frontend (dev)** | https://boardwalk-frontend.onrender.com *(deploy pending — see below)* |
+| **API server** | https://project-api-boardwalk.onrender.com |
 
 The frontend is deployed as a static site on **Render** via `render.yaml`. Any push to `main` triggers an automatic redeploy.
 

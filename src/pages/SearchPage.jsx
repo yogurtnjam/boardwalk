@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import SearchBar from '../components/SearchBar';
+import LoadingSpinner from '../components/LoadingSpinner';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 
 const PRICE_FILTERS = [
   { label: 'All', key: 'all', test: () => true },
@@ -27,7 +30,7 @@ function SearchPage() {
   useEffect(() => {
     setLoading(true);
     setError(null);
-    fetch(`http://localhost:9090/api/search?query=${encodeURIComponent(query)}`)
+    fetch(`${API_URL}/api/search?query=${encodeURIComponent(query)}`)
       .then(r => {
         if (!r.ok) throw new Error(`Server error: ${r.status}`);
         return r.json();
@@ -43,7 +46,7 @@ function SearchPage() {
   }, [query]);
 
   const handleSearch = (q) => {
-    navigate(`/?query=${encodeURIComponent(q)}`);
+    navigate(`/search?query=${encodeURIComponent(q)}`);
   };
 
   const activeFilter = PRICE_FILTERS.find(f => f.key === priceFilter);
@@ -82,24 +85,28 @@ function SearchPage() {
         </div>
       </div>
 
-      {loading && (
-        <div className="py-20 text-center text-gray-500">Searching...</div>
-      )}
+      {loading && <LoadingSpinner message="Searching..." />}
 
       {error && (
-        <div className="py-20 text-center text-red-500">
-          Could not load products. Please check the server and try again.
+        <div className="py-20 text-center">
+          <p className="text-red-500 mb-2">Could not load products.</p>
+          <p className="text-sm text-gray-500">Please check that the API server is running and try again.</p>
         </div>
       )}
 
       {!loading && !error && (
         <>
+          {filteredProducts.length === 0 && products.length === 0 && query && (
+            <div className="py-20 text-center text-gray-500">
+              No products found for &ldquo;{query}&rdquo;.
+            </div>
+          )}
           {filteredProducts.length === 0 && products.length > 0 && (
             <div className="py-20 text-center text-gray-500">
               No products match this price range.
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
             {filteredProducts.map(product => (
               <Link key={product._id} to={`/products/${product._id}`}>
                 <ProductCard product={product} />

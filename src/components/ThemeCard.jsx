@@ -5,7 +5,7 @@ function ThemeCard({ name, description, imageUrl, keywords }) {
   const navigate = useNavigate();
 
   const handleClick = () => {
-    navigate(`/search?theme=${keywords}`);
+    navigate(`/search?query=${keywords}`);
   };
 
   return (

@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import LoadingSpinner from '../components/LoadingSpinner';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 
 function ProductDetailPage() {
   const { id } = useParams();
@@ -8,7 +11,7 @@ function ProductDetailPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetch(`http://localhost:9090/api/products/${id}`)
+    fetch(`${API_URL}/api/products/${id}`)
       .then(r => r.json())
       .then(data => {
         setProduct(data);
@@ -20,9 +23,19 @@ function ProductDetailPage() {
       });
   }, [id]);
 
-  if (loading) return <div className="container-boardwalk py-20">Loading...</div>;
-  if (error) return <div className="container-boardwalk py-20">Error: {error}</div>;
-  if (!product) return <div className="container-boardwalk py-20">Product not found</div>;
+  if (loading) return <LoadingSpinner />;
+  if (error) return (
+    <div className="container-boardwalk py-20 text-center">
+      <p className="text-red-500 mb-4">Could not load product.</p>
+      <Link to="/search" className="text-sm underline text-gray-600">Back to search</Link>
+    </div>
+  );
+  if (!product) return (
+    <div className="container-boardwalk py-20 text-center">
+      <p className="text-gray-500 mb-4">Product not found.</p>
+      <Link to="/search" className="text-sm underline text-gray-600">Back to search</Link>
+    </div>
+  );
 
   return (
     <div className="container-boardwalk py-12">

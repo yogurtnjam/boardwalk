@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: boardwalk-frontend
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    pullRequestPreviewsEnabled: true
+    envVars:
+      - key: VITE_API_URL
+        sync: false   # set this in the Render dashboard to your deployed API URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

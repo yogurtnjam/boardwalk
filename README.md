@@ -72,6 +72,13 @@ The app will be available at **http://localhost:5173**.
 
 ## Deployment
 
+| | URL |
+|---|---|
+| **Frontend (dev)** | https://boardwalk-frontend.onrender.com |
+| **API server** | https://boardwalk-api.onrender.com |
+
+The frontend is deployed as a static site on **Render** via `render.yaml`. Any push to `main` triggers an automatic redeploy.
+
 ```bash
 # Build for production (outputs to dist/)
 npm run build
@@ -80,7 +87,26 @@ npm run build
 npm run preview
 ```
 
-Deploy the contents of `dist/` to any static host (Netlify, Vercel, GitHub Pages, etc.).
+### Environment variables
+
+Copy `.env.example` to `.env` and set `VITE_API_URL` to point at the API server:
+
+```bash
+cp .env.example .env
+# Edit .env and set VITE_API_URL=https://boardwalk-api.onrender.com
+```
+
+On Render, set `VITE_API_URL` in the service's environment variable dashboard.
+
+### Demonstrated API wiring
+
+The **Search page** (`/search?query=...`) fetches products from the API in real time:
+
+```
+Browser → GET /api/search?query=minimalist → Express API → MongoDB → JSON response → ProductCard grid
+```
+
+Clicking a **ThemeCard** on the homepage navigates to `/search?query={theme keywords}` and immediately triggers a live fetch from the backend.
 
 ---
 

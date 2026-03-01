@@ -1,123 +1,89 @@
 # Boardwalk — Fashion Discovery Platform
 
-<!-- TODO: add team photo URL below -->
-![Team Photo](Insert a Team Photo URL here)
+Boardwalk helps you find shoppable pieces from emerging brands that match your aesthetic. Describe your style or pick a curated vibe pack, then browse product cards with real links to purchase.
 
-Boardwalk helps you find shoppable pieces from emerging brands that match your aesthetic. Describe your style or pick a curated vibe pack, then browse 6+ product cards with real links to purchase. Save favorites and pin them to a weekly outfit planner.
+---
+
+## Dev URLs
+
+| | URL |
+|---|---|
+| **Frontend** | https://project-boardwalk.onrender.com |
+| **API server** | https://project-api-boardwalk.onrender.com |
+
+---
+
+## Demonstrated API Wiring
+
+The Search page fetches products from the backend in real time:
+
+```
+Browser → GET /api/search?query=minimalist → Express API → MongoDB → JSON → ProductCard grid
+```
+
+1. User lands on homepage and clicks a ThemeCard (e.g. "Dark Academia")
+2. App navigates to `/search?query=dark academia`
+3. `SearchPage` calls `GET /api/search?query=dark academia`
+4. Backend queries MongoDB and returns matching products as JSON
+5. Frontend renders results as a responsive ProductCard grid with price filters
 
 ---
 
 ## Architecture
 
 ```
-project-boardwalk/   ← this repo (frontend client)
+project-boardwalk/        ← this repo (frontend)
 ├── src/
-│   ├── components/  ← reusable UI components (Nav, ProductCard, etc.)
-│   ├── pages/       ← route-level views (Home, Search, Saved, Planner)
-│   ├── index.jsx    ← app entry point + React Router setup
-│   └── style.css    ← global styles (Tailwind directives + design tokens)
-├── index.html
-├── tailwind.config.js
-├── postcss.config.js
-└── vite.config.js
+│   ├── components/       ← SearchBar, ProductCard, ThemeCard, LoadingSpinner
+│   ├── pages/            ← HomePage, SearchPage, ProductDetailPage, NotFoundPage
+│   ├── index.jsx         ← app entry point + React Router setup
+│   └── style.css         ← Tailwind directives + design tokens
+├── render.yaml           ← Render static site deployment config
+└── .env.example          ← required environment variables
 ```
 
 **Tech stack:**
 
 | Layer | Technology |
 |---|---|
-| UI framework | React 18 |
+| UI | React 19 + Tailwind CSS v3 |
 | Routing | React Router v7 |
-| Styling | Tailwind CSS v3 |
-| Build tool | Vite |
-| HTTP client | Axios |
-| Persistence | Browser `localStorage` |
+| Build | Vite |
+| Deployment | Render (static site) |
+
+**Backend:** lives in [project-api-boardwalk](https://github.com/dartmouth-cs52/project-api-boardwalk) — Express + MongoDB.
 
 ---
 
-**Components:**
-- App: Main layout + navigation
-- ProductCard: Product display card with stacked photo effect
-- Navbar: Top navigation
-- (More components TBD)
-
-**Pages:**
-- Search: Product search and discovery
-- Explore: Browse collections by aesthetic
-- My Page: User's saved collections
-- Settings: User preferences
-
-**Backend Stack:**
-- @TODO
-
-**Prerequisites:** Node.js 18+ and npm.
+## Local Development
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/dartmouth-cs52/project-boardwalk.git
 cd project-boardwalk
-
-# 2. Install dependencies
 npm install
-
-# 3. Start the dev server
-npm start
+cp .env.example .env   # set VITE_API_URL=http://localhost:9090
+npm start              # http://localhost:5173
 ```
 
-The app will be available at **http://localhost:5173**.
+### Environment variables
 
-> The backend API lives in a separate `project-api` repo. Point `src/api/index.js` at the correct API URL once that server is running.
+| Variable | Description |
+|---|---|
+| `VITE_API_URL` | Base URL of the API server (no trailing slash) |
 
 ---
 
 ## Deployment
 
-| | URL |
-|---|---|
-| **Frontend (dev)** | https://project-boardwalk.onrender.com |
-| **API server** | https://project-api-boardwalk.onrender.com |
-
-The frontend is deployed as a static site on **Render** via `render.yaml`. Any push to `main` triggers an automatic redeploy.
+Deployed on Render as a static site via `render.yaml`. Pushes to `main` trigger automatic redeploys. The SPA rewrite rule (`/* → /index.html`) ensures React Router links work on direct navigation.
 
 ```bash
-# Build for production (outputs to dist/)
-npm run build
-
-# Preview the production build locally
-npm run preview
+npm run build    # outputs to dist/
+npm run preview  # preview production build locally
 ```
-
-### Environment variables
-
-Copy `.env.example` to `.env` and set `VITE_API_URL` to point at the API server:
-
-```bash
-cp .env.example .env
-# Edit .env and set VITE_API_URL=https://boardwalk-api.onrender.com
-```
-
-On Render, set `VITE_API_URL` in the service's environment variable dashboard.
-
-### Demonstrated API wiring
-
-The **Search page** (`/search?query=...`) fetches products from the API in real time:
-
-```
-Browser → GET /api/search?query=minimalist → Express API → MongoDB → JSON response → ProductCard grid
-```
-
-Clicking a **ThemeCard** on the homepage navigates to `/search?query={theme keywords}` and immediately triggers a live fetch from the backend.
 
 ---
 
 ## Authors
-
-<!-- TODO: fill in team members -->
-- TODO
-- TODO
-- TODO
-- TODO
-
-## Acknowledgments
 
 Built for CS52 — Dartmouth College.

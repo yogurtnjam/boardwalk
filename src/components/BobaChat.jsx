@@ -1,0 +1,190 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
+
+function BobaChat({ onClose }) {
+  const [messages, setMessages] = useState([
+    { role: 'assistant', content: "Hi! I'm Boba, your personal stylist. Ask me anything about styles, outfits, or the products you're browsing!" }
+  ]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [detectedImages, setDetectedImages] = useState([]);
+  const [selectedImages, setSelectedImages] = useState(new Set());
+  const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(scrollToBottom, [messages]);
+
+  // Detect product images on the page when chat opens
+  useEffect(() => {
+    const images = [];
+    const imgElements = document.querySelectorAll('img[alt]');
+
+    imgElements.forEach(img => {
+      const src = img.src || '';
+      const alt = img.alt || '';
+
+      // Skip placeholders, icons, logos
+      if (!src || src.includes('placeholder') || src.includes('icon') || src.includes('logo')) return;
+      if (alt.length < 3) return;
+
+      // Check if the image is inside a product-related context
+      const parent = img.closest('[class*="product"], [class*="group"], [class*="vibe"]');
+      if (!parent) return;
+
+      // Avoid duplicates
+      if (images.some(i => i.src === src)) return;
+
+      images.push({ src, alt });
+    });
+
+    setDetectedImages(images);
+  }, []);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const toggleImage = (src) => {
+    setSelectedImages(prev => {
+      const next = new Set(prev);
+      if (next.has(src)) {
+        next.delete(src);
+      } else {
+        next.add(src);
+      }
+      return next;
+    });
+  };
+
+  const handleSend = useCallback(async () => {
+    const trimmed = input.trim();
+    if (!trimmed || loading) return;
+
+    const userMessage = { role: 'user', content: trimmed };
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
+    setInput('');
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('prompt', trimmed);
+      formData.append('messages', JSON.stringify(updatedMessages));
+
+      // Attach selected images as blobs
+      const imageUrls = [...selectedImages];
+      for (let i = 0; i < imageUrls.length; i++) {
+        try {
+          const resp = await fetch(imageUrls[i]);
+          const blob = await resp.blob();
+          const ext = blob.type.split('/')[1] || 'jpg';
+          formData.append('images', new File([blob], `product-${i}.${ext}`, { type: blob.type }));
+        } catch {
+          // Skip images that fail to fetch
+        }
+      }
+
+      const response = await fetch(`${API_URL}/api/boba`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error('Failed to get response');
+
+      const data = await response.json();
+      setMessages(prev => [...prev, { role: 'assistant', content: data.response || data.message || 'Hmm, I had trouble thinking of a response!' }]);
+      setSelectedImages(new Set());
+    } catch (err) {
+      setMessages(prev => [...prev, { role: 'assistant', content: "Oops! I couldn't connect right now. Try again in a moment." }]);
+    } finally {
+      setLoading(false);
+    }
+  }, [input, loading, messages, selectedImages]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  return (
+    <div className="boba-chat">
+      {/* Header */}
+      <div className="boba-chat-header">
+        <span className="boba-chat-title">Chat with Boba</span>
+        <button onClick={onClose} className="boba-chat-close" aria-label="Close chat">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M4 4L14 14M14 4L4 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      {/* Messages */}
+      <div className="boba-chat-messages">
+        {messages.map((msg, i) => (
+          <div key={i} className={msg.role === 'user' ? 'boba-message-user' : 'boba-message-assistant'}>
+            {msg.content}
+          </div>
+        ))}
+        {loading && (
+          <div className="boba-message-assistant boba-typing">
+            <span></span><span></span><span></span>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Image suggestion bar */}
+      {detectedImages.length > 0 && (
+        <div className="boba-image-suggestions">
+          <div className="boba-image-suggestions-label">Attach product images:</div>
+          <div className="boba-image-suggestions-strip">
+            {detectedImages.map((img, i) => (
+              <button
+                key={i}
+                className={`boba-image-thumb ${selectedImages.has(img.src) ? 'boba-image-thumb-selected' : ''}`}
+                onClick={() => toggleImage(img.src)}
+                title={img.alt}
+              >
+                <img src={img.src} alt={img.alt} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Input */}
+      <div className="boba-chat-input-area">
+        <input
+          ref={inputRef}
+          className="boba-input"
+          type="text"
+          placeholder="Ask Boba anything..."
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={loading}
+        />
+        <button
+          className="boba-send-btn"
+          onClick={handleSend}
+          disabled={loading || !input.trim()}
+          aria-label="Send message"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M22 2L11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default BobaChat;

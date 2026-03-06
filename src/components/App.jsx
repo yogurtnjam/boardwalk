@@ -3,6 +3,7 @@ import HomePage from './HomePage';
 import SearchPage from '../pages/SearchPage';
 import ProductDetailPage from '../pages/ProductDetailPage';
 import NotFoundPage from '../pages/NotFoundPage';
+import BobaMascot from './BobaMascot';
 
 function App() {
   return (
@@ -23,6 +24,7 @@ function App() {
         <Route path="/products/:id" element={<ProductDetailPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      <BobaMascot />
     </div>
   );
 }

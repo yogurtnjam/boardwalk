@@ -308,6 +308,229 @@
   .badge-sale {
     @apply badge bg-red-50 text-red-600;
   }
+
+  /* ── Boba Mascot ───────────────────────────────────────────────────── */
+
+  .boba-mascot {
+    position: fixed;
+    z-index: 40;
+    cursor: pointer;
+    user-select: none;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.15));
+  }
+
+  .boba-pre-enter {
+    transform: scale(0);
+    opacity: 0;
+  }
+
+  .boba-entered {
+    animation: boba-entrance 500ms ease-out forwards;
+  }
+
+  .boba-floating {
+    animation: boba-float 3s ease-in-out infinite;
+  }
+
+  .boba-mascot:hover {
+    filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.22));
+  }
+
+  /* ── Boba Chat Panel ───────────────────────────────────────────────── */
+
+  .boba-chat {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 350px;
+    height: 450px;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+    z-index: 41;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: boba-chat-slide-up 300ms ease-out;
+  }
+
+  .boba-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    background: #3D2B1F;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  .boba-chat-title {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    letter-spacing: -0.01em;
+  }
+
+  .boba-chat-close {
+    color: #fff;
+    opacity: 0.7;
+    transition: opacity 200ms;
+    padding: 2px;
+  }
+
+  .boba-chat-close:hover {
+    opacity: 1;
+  }
+
+  .boba-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .boba-message-user {
+    align-self: flex-end;
+    background: #1A1A1A;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 16px 16px 4px 16px;
+    font-size: 0.875rem;
+    max-width: 80%;
+    line-height: 1.45;
+    word-wrap: break-word;
+  }
+
+  .boba-message-assistant {
+    align-self: flex-start;
+    background: #F5F0EB;
+    color: #3D2B1F;
+    padding: 8px 14px;
+    border-radius: 16px 16px 16px 4px;
+    font-size: 0.875rem;
+    max-width: 80%;
+    line-height: 1.45;
+    word-wrap: break-word;
+  }
+
+  /* Typing indicator */
+  .boba-typing {
+    display: flex;
+    gap: 4px;
+    padding: 10px 16px;
+  }
+
+  .boba-typing span {
+    width: 6px;
+    height: 6px;
+    background: #A0897A;
+    border-radius: 50%;
+    animation: boba-typing-dot 1.2s ease-in-out infinite;
+  }
+
+  .boba-typing span:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .boba-typing span:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  /* Image suggestions */
+  .boba-image-suggestions {
+    padding: 8px 14px;
+    border-top: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+
+  .boba-image-suggestions-label {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    margin-bottom: 6px;
+  }
+
+  .boba-image-suggestions-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .boba-image-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    flex-shrink: 0;
+    padding: 0;
+    transition: border-color 200ms;
+  }
+
+  .boba-image-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .boba-image-thumb:hover {
+    border-color: var(--color-text-muted);
+  }
+
+  .boba-image-thumb-selected {
+    border-color: #E85D75;
+    box-shadow: 0 0 0 1px #E85D75;
+  }
+
+  /* Input area */
+  .boba-chat-input-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+
+  .boba-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 200ms;
+  }
+
+  .boba-input:focus {
+    border-color: #3D2B1F;
+  }
+
+  .boba-input:disabled {
+    opacity: 0.6;
+  }
+
+  .boba-send-btn {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #3D2B1F;
+    color: #fff;
+    flex-shrink: 0;
+    transition: opacity 200ms;
+  }
+
+  .boba-send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .boba-send-btn:not(:disabled):hover {
+    background: #2A1D15;
+  }
 }
 
 /* ── Utilities ──────────────────────────────────────────────────────── */
@@ -350,5 +573,53 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+}
+
+/* ── Boba Keyframe Animations ────────────────────────────────────────── */
+
+@keyframes boba-float {
+  0%, 100% {
+    transform: translateY(-8px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(8px) rotate(2deg);
+  }
+}
+
+@keyframes boba-entrance {
+  0% {
+    transform: scale(0) rotate(-10deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.1) rotate(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes boba-chat-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes boba-typing-dot {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
   }
 }

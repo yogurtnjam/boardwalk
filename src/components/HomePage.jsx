@@ -2,10 +2,34 @@ import React from 'react';
 import ThemeCard from './ThemeCard';
 
 const THEMES = [
-  { id: 1, name: 'Theme 1', description: 'Placeholder description.', imageUrl: '', keywords: 'theme1' },
-  { id: 2, name: 'Theme 2', description: 'Placeholder description.', imageUrl: '', keywords: 'theme2' },
-  { id: 3, name: 'Theme 3', description: 'Placeholder description.', imageUrl: '', keywords: 'theme3' },
-  { id: 4, name: 'Theme 4', description: 'Placeholder description.', imageUrl: '', keywords: 'theme4' },
+  {
+    id: 1,
+    name: 'Minimalist',
+    description: 'Clean lines, neutral tones, and timeless Scandinavian design.',
+    imageUrl: 'https://norse.centracdn.net/client/dynamic/images/35528_586a19ee83-n40-0502-7077-1-1350x0.jpg',
+    keywords: 'minimalist',
+  },
+  {
+    id: 2,
+    name: 'Streetwear',
+    description: 'Bold graphics, relaxed fits, and skate-inspired culture.',
+    imageUrl: 'https://cdn.shopify.com/s/files/1/0923/4190/files/1759152437-phantasy-shell-jacket-blues-1-ct_6665a298-9aac-45d1-b448-2904326f4aef.jpg?v=1769086933&width=1400&height=1400&crop=center',
+    keywords: 'streetwear',
+  },
+  {
+    id: 3,
+    name: 'Preppy',
+    description: 'Polished polos, rugby shirts, and East Coast sophistication.',
+    imageUrl: 'https://www.aimeleondore.com/cdn/shop/files/CT048_PINEGROVE_1_3200x.jpg?v=1755726966',
+    keywords: 'preppy',
+  },
+  {
+    id: 4,
+    name: 'Coastal Summer',
+    description: 'Relaxed fits, breezy fabrics, and sun-soaked vibes.',
+    imageUrl: 'https://us.princesspolly.com/cdn/shop/files/1-modelinfo-olivia-us2_cd70b93d-d837-4445-a827-fffe0a8a2046.jpg?v=1738129918&width=1800',
+    keywords: 'summer',
+  },
 ];
 
 function HomePage() {

@@ -2,9 +2,61 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 
+function stripMarkdown(text) {
+  return text
+    .replace(/#{1,6}\s+/g, '')           // headers
+    .replace(/\*\*(.+?)\*\*/g, '$1')     // bold
+    .replace(/\*(.+?)\*/g, '$1')         // italic
+    .replace(/__(.+?)__/g, '$1')         // bold underscores
+    .replace(/_(.+?)_/g, '$1')           // italic underscores
+    .replace(/`(.+?)`/g, '$1')           // inline code
+    .replace(/^\s*[-*+]\s+/gm, '')       // unordered list bullets
+    .replace(/^\s*\d+\.\s+/gm, '')       // numbered lists
+    .replace(/\[(.+?)\]\(.+?\)/g, '$1')  // links - just the text
+    .replace(/\u2014/g, ', ')            // em dashes
+    .replace(/\u2013/g, ', ')            // en dashes
+    .replace(/\n{3,}/g, '\n\n')          // collapse excess newlines
+    .trim();
+}
+
+function ProductCards({ products }) {
+  if (!products || products.length === 0) return null;
+
+  return (
+    <div className="boba-product-grid">
+      {products.map((product, i) => (
+        <a
+          key={i}
+          className="boba-product-card"
+          href={product.link || '#'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {product.thumbnail && (
+            <img
+              className="boba-product-card-img"
+              src={product.thumbnail}
+              alt={product.title}
+            />
+          )}
+          <div className="boba-product-card-info">
+            <div className="boba-product-card-title">{product.title}</div>
+            {product.price > 0 && (
+              <div className="boba-product-card-price">${product.price.toFixed(2)}</div>
+            )}
+            {product.source && (
+              <div className="boba-product-card-source">{product.source}</div>
+            )}
+          </div>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function BobaChat({ onClose }) {
   const [messages, setMessages] = useState([
-    { role: 'assistant', content: "Hi! I'm Boba, your personal stylist. Ask me anything about styles, outfits, or the products you're browsing!" }
+    { role: 'assistant', content: "Hi! I'm Boba, your personal stylist. Ask me anything about styles, outfits, or the products you're browsing!", products: [] }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -65,7 +117,7 @@ function BobaChat({ onClose }) {
     const trimmed = input.trim();
     if (!trimmed || loading) return;
 
-    const userMessage = { role: 'user', content: trimmed };
+    const userMessage = { role: 'user', content: trimmed, products: [] };
     const updatedMessages = [...messages, userMessage];
     setMessages(updatedMessages);
     setInput('');
@@ -74,7 +126,9 @@ function BobaChat({ onClose }) {
     try {
       const formData = new FormData();
       formData.append('prompt', trimmed);
-      formData.append('messages', JSON.stringify(updatedMessages));
+      formData.append('messages', JSON.stringify(
+        updatedMessages.map(({ role, content }) => ({ role, content }))
+      ));
 
       // Attach selected images as blobs
       const imageUrls = [...selectedImages];
@@ -97,10 +151,12 @@ function BobaChat({ onClose }) {
       if (!response.ok) throw new Error('Failed to get response');
 
       const data = await response.json();
-      setMessages(prev => [...prev, { role: 'assistant', content: data.response || data.message || 'Hmm, I had trouble thinking of a response!' }]);
+      const raw = data.response || data.message || 'Hmm, I had trouble thinking of a response!';
+      const products = data.products || [];
+      setMessages(prev => [...prev, { role: 'assistant', content: stripMarkdown(raw), products }]);
       setSelectedImages(new Set());
     } catch (err) {
-      setMessages(prev => [...prev, { role: 'assistant', content: "Oops! I couldn't connect right now. Try again in a moment." }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: "Oops! I couldn't connect right now. Try again in a moment.", products: [] }]);
     } finally {
       setLoading(false);
     }
@@ -128,8 +184,13 @@ function BobaChat({ onClose }) {
       {/* Messages */}
       <div className="boba-chat-messages">
         {messages.map((msg, i) => (
-          <div key={i} className={msg.role === 'user' ? 'boba-message-user' : 'boba-message-assistant'}>
-            {msg.content}
+          <div key={i}>
+            <div className={msg.role === 'user' ? 'boba-message-user' : 'boba-message-assistant'}>
+              {msg.content.split('\n').map((line, j, arr) => (
+                <span key={j}>{line}{j < arr.length - 1 && <br />}</span>
+              ))}
+            </div>
+            {msg.role === 'assistant' && <ProductCards products={msg.products} />}
           </div>
         ))}
         {loading && (

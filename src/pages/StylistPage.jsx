@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { boardwalk, windowsXp, boba as bobaImg } from '../images';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
@@ -31,8 +31,31 @@ function stripMarkdown(text) {
     .replace(/^\s*[-*+]\s+/gm, '')
     .replace(/^\s*\d+\.\s+/gm, '')
     .replace(/\[(.+?)\]\(.+?\)/g, '$1')
+    .replace(/\[MEMORY:[^\]]*\]/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+function renderBobaCups(count) {
+  return '\uD83E\uDDCB'.repeat(Math.min(Math.max(count, 1), 3));
+}
+
+function renderMessageContent(text) {
+  const parts = text.split(/(\[BOBA:[1-3]\])/g);
+  return parts.map((part, i) => {
+    const bobaMatch = part.match(/^\[BOBA:([1-3])\]$/);
+    if (bobaMatch) {
+      const count = parseInt(bobaMatch[1], 10);
+      return (
+        <span key={i} title={`${count}/3 boba cups`} style={{ fontSize: '1rem', letterSpacing: '1px' }}>
+          {renderBobaCups(count)}
+        </span>
+      );
+    }
+    return part.split('\n').map((line, j, arr) => (
+      <span key={`${i}-${j}`}>{line}{j < arr.length - 1 && <br />}</span>
+    ));
+  });
 }
 
 function PinBtn({ product, label }) {
@@ -86,7 +109,7 @@ function PinBtn({ product, label }) {
   );
 }
 
-function ProductCards({ products, label }) {
+function ProductCards({ products, label, darkMode }) {
   if (!products || products.length === 0) return null;
   const capped = products.slice(0, 3);
   return (
@@ -99,8 +122,9 @@ function ProductCards({ products, label }) {
             rel="noopener noreferrer"
             style={{
               display: 'block', borderRadius: '6px', overflow: 'hidden',
-              border: '1px solid #e0e0e0', textDecoration: 'none',
-              color: 'inherit', fontSize: '0.7rem', background: '#fff',
+              border: `1px solid ${darkMode ? '#444' : '#e0e0e0'}`, textDecoration: 'none',
+              color: darkMode ? '#e0e0e0' : 'inherit', fontSize: '0.7rem',
+              background: darkMode ? '#2d2d2d' : '#fff',
             }}
           >
             {p.thumbnail && (
@@ -108,7 +132,7 @@ function ProductCards({ products, label }) {
             )}
             <div style={{ padding: '4px 6px' }}>
               <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
-              {p.price > 0 && <div style={{ color: '#555' }}>${p.price.toFixed(2)}</div>}
+              {p.price > 0 && <div style={{ color: darkMode ? '#bbb' : '#555' }}>${p.price.toFixed(2)}</div>}
             </div>
           </a>
           <PinBtn product={p} label={label} />
@@ -133,6 +157,20 @@ const HANDLES = [
 
 const STORAGE_CURRENT = 'boardwalk_chat_current';
 const STORAGE_HISTORY = 'boardwalk_chat_history';
+const STORAGE_CITY = 'boardwalk_city';
+const STORAGE_ROAST = 'boardwalk_roast_mode';
+
+const WEATHER_ICONS = {
+  Clear: '\u2600\uFE0F',
+  Clouds: '\u26C5',
+  Rain: '\uD83C\uDF27\uFE0F',
+  Drizzle: '\uD83C\uDF26\uFE0F',
+  Thunderstorm: '\u26C8\uFE0F',
+  Snow: '\u2744\uFE0F',
+  Mist: '\uD83C\uDF2B\uFE0F',
+  Fog: '\uD83C\uDF2B\uFE0F',
+  Haze: '\uD83C\uDF2B\uFE0F',
+};
 
 function loadCurrent() {
   try {
@@ -172,6 +210,12 @@ function StylistPage() {
   const [showFileMenu, setShowFileMenu] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState([]);
+  const [roastMode, setRoastMode] = useState(() => localStorage.getItem(STORAGE_ROAST) === 'true');
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('boardwalk_dark_mode') === 'true');
+  const [showEditMenu, setShowEditMenu] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showHelp, setShowHelp] = useState(false);
 
   // Position & size
   const [pos, setPos] = useState({ x: 0, y: 0 });
@@ -188,6 +232,69 @@ function StylistPage() {
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  // Image uploads
+  const [pendingImages, setPendingImages] = useState([]);
+
+  // Weather & location
+  const [city, setCity] = useState(() => localStorage.getItem(STORAGE_CITY) || '');
+  const [weather, setWeather] = useState(null);
+  const [showCityInput, setShowCityInput] = useState(false);
+  const [cityDraft, setCityDraft] = useState('');
+
+  // Fetch weather for a city
+  const fetchWeather = useCallback(async (cityName) => {
+    try {
+      const res = await fetch(`${API_URL}/api/weather?city=${encodeURIComponent(cityName)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setWeather(data);
+      setCity(data.city || cityName);
+      localStorage.setItem(STORAGE_CITY, data.city || cityName);
+    } catch { /* ignore */ }
+  }, []);
+
+  // Detect location on mount
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_CITY);
+    if (saved) {
+      fetchWeather(saved);
+      return;
+    }
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const res = await fetch(
+              `${API_URL}/api/weather/geo?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
+            );
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            setWeather(data);
+            setCity(data.city);
+            localStorage.setItem(STORAGE_CITY, data.city);
+          } catch {
+            setShowCityInput(true);
+          }
+        },
+        () => setShowCityInput(true),
+        { timeout: 5000 },
+      );
+    } else {
+      setShowCityInput(true);
+    }
+  }, [fetchWeather]);
+
+  const handleCitySubmit = (e) => {
+    e.preventDefault();
+    const trimmed = cityDraft.trim();
+    if (!trimmed) return;
+    setShowCityInput(false);
+    fetchWeather(trimmed);
+  };
 
   // Center on mount
   useEffect(() => {
@@ -198,13 +305,13 @@ function StylistPage() {
   // Persist messages to localStorage on change
   useEffect(() => { saveCurrent(messages); }, [messages]);
 
-  // Close file menu on outside click
+  // Close menus on outside click
   useEffect(() => {
-    if (!showFileMenu) return;
-    const close = () => setShowFileMenu(false);
+    if (!showFileMenu && !showEditMenu) return;
+    const close = () => { setShowFileMenu(false); setShowEditMenu(false); };
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
-  }, [showFileMenu]);
+  }, [showFileMenu, showEditMenu]);
 
   const handleNewChat = () => {
     saveToHistory(messages);
@@ -229,6 +336,34 @@ function StylistPage() {
     const updated = loadHistory().filter(s => s.id !== id);
     try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(updated)); } catch { /* ignore */ }
     setHistory(updated);
+  };
+
+  const handleToggleRoast = () => {
+    const next = !roastMode;
+    setRoastMode(next);
+    localStorage.setItem(STORAGE_ROAST, String(next));
+    if (next) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: "Oh you want the REAL talk? Roast Mode activated. I'm still gonna help you look amazing, but I'm not holding back anymore. Let's see what we're working with.",
+        timestamp: new Date(),
+        products: [],
+      }]);
+    }
+  };
+
+  const handleToggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    localStorage.setItem('boardwalk_dark_mode', String(next));
+    setShowEditMenu(false);
+  };
+
+  const handleToggleSearch = () => {
+    const next = !showSearch;
+    setShowSearch(next);
+    if (!next) setSearchQuery('');
+    if (next) setTimeout(() => searchInputRef.current?.focus(), 50);
   };
 
   const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -288,23 +423,60 @@ function StylistPage() {
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }, [resizing]);
 
+  // ── Image handling ──
+  const handleImageSelect = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const allowed = files.filter(f => f.type.startsWith('image/')).slice(0, 5 - pendingImages.length);
+    if (allowed.length === 0) return;
+
+    // Create preview URLs
+    const withPreviews = allowed.map(f => ({ file: f, preview: URL.createObjectURL(f) }));
+    setPendingImages(prev => [...prev, ...withPreviews].slice(0, 5));
+    // Reset file input so same file can be re-selected
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleRemoveImage = (index) => {
+    setPendingImages(prev => {
+      const removed = prev[index];
+      if (removed) URL.revokeObjectURL(removed.preview);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
+
   // ── Send message ──
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
-    if (!trimmed || loading) return;
+    const hasImages = pendingImages.length > 0;
+    if ((!trimmed && !hasImages) || loading) return;
 
-    const userMsg = { role: 'user', content: trimmed, timestamp: new Date(), products: [] };
+    const prompt = trimmed || 'What do you think of this outfit?';
+    const imagePreviews = pendingImages.map(img => img.preview);
+    const userMsg = { role: 'user', content: prompt, timestamp: new Date(), products: [], images: imagePreviews };
     const updated = [...messages, userMsg];
     setMessages(updated);
     setInput('');
+    const imagesToSend = [...pendingImages];
+    setPendingImages([]);
     setLoading(true);
 
     try {
       const formData = new FormData();
-      formData.append('prompt', trimmed);
+      formData.append('prompt', prompt);
       formData.append('messages', JSON.stringify(updated.map(({ role, content }) => ({ role, content }))));
+      if (city) formData.append('location', city);
+      if (roastMode) formData.append('roastMode', 'true');
+      for (const img of imagesToSend) {
+        formData.append('images', img.file);
+      }
 
-      const res = await fetch(`${API_URL}/api/boba`, { method: 'POST', body: formData });
+      const jwt = localStorage.getItem('boardwalk_token');
+      const res = await fetch(`${API_URL}/api/boba`, {
+        method: 'POST',
+        body: formData,
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
+      });
       if (!res.ok) throw new Error('Failed');
       const data = await res.json();
       const raw = data.response || data.message || "Hmm, I couldn't think of a response!";
@@ -318,14 +490,14 @@ function StylistPage() {
         try {
           const existing = JSON.parse(localStorage.getItem('boardwalk_suggestions') || '[]');
           const suggestion = {
-            label: trimmed,
+            label: prompt,
             products: products.slice(0, 6).map(p => ({
               title: p.title, thumbnail: p.thumbnail, price: p.price, link: p.link,
             })),
             timestamp: new Date().toISOString(),
           };
-          const updated = [suggestion, ...existing].slice(0, 10);
-          localStorage.setItem('boardwalk_suggestions', JSON.stringify(updated));
+          const updatedSuggestions = [suggestion, ...existing].slice(0, 10);
+          localStorage.setItem('boardwalk_suggestions', JSON.stringify(updatedSuggestions));
         } catch { /* ignore storage errors */ }
       }
     } catch {
@@ -335,7 +507,7 @@ function StylistPage() {
     } finally {
       setLoading(false);
     }
-  }, [input, loading, messages]);
+  }, [input, loading, messages, city, roastMode, pendingImages]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
@@ -347,6 +519,24 @@ function StylistPage() {
     : { position: 'absolute', left: pos.x, top: pos.y, width: size.w, zIndex: 10 };
 
   const bodyHeight = maximized ? undefined : size.h - 60; // subtract title + menu height
+
+  // Dark mode theme
+  const t = darkMode ? {
+    bodyBg: '#1e1e1e', bubbleBot: '#2d2d2d', bubbleUser: '#005c4b',
+    text: '#e0e0e0', textMuted: '#888', inputBg: '#333', inputBorder: '#555',
+    inputAreaBg: '#252525', border: '#444', panelBg: '#252525', panelHeaderBg: '#333',
+    userImgBorder: '#005c4b', productBg: '#2d2d2d', productBorder: '#444',
+    productText: '#bbb', highlight: '#554400',
+  } : {
+    bodyBg: '#fff', bubbleBot: '#F0F0F0', bubbleUser: '#DCF8C6',
+    text: '#222', textMuted: '#999', inputBg: '#fff', inputBorder: '#ccc',
+    inputAreaBg: '#fafafa', border: '#ddd', panelBg: '#fff', panelHeaderBg: '#ECE9D8',
+    userImgBorder: '#c5e8a7', productBg: '#fff', productBorder: '#e0e0e0',
+    productText: '#555', highlight: '#fff3aa',
+  };
+
+  const searchLower = searchQuery.trim().toLowerCase();
+  const msgMatchesSearch = (msg) => showSearch && searchLower && msg.content && msg.content.toLowerCase().includes(searchLower);
 
   return (
     <main
@@ -371,6 +561,72 @@ function StylistPage() {
           pointerEvents: 'none', position: 'relative', zIndex: 1,
         }}
       />
+
+      {/* Weather badge */}
+      {weather && (
+        <div
+          style={{
+            position: 'absolute', top: '12px', right: '16px', zIndex: 5,
+            background: '#FFFACD', padding: '8px 14px', borderRadius: '3px',
+            boxShadow: '2px 3px 8px rgba(0,0,0,0.2), inset 0 0 12px rgba(0,0,0,0.03)',
+            borderBottom: '3px solid #e8d88c',
+            fontFamily: 'Tahoma, sans-serif', fontSize: '12px', color: '#5a4a2a',
+            transform: 'rotate(2deg)', cursor: 'default', userSelect: 'none',
+          }}
+          title={`${weather.description}, feels like ${weather.feelsLike}\u00B0F`}
+        >
+          <span style={{ fontSize: '18px', marginRight: '6px' }}>
+            {WEATHER_ICONS[weather.condition] || '\uD83C\uDF24\uFE0F'}
+          </span>
+          <strong>{weather.temp}&deg;F</strong>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8B7355" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: '6px', display: 'inline', verticalAlign: 'middle' }}>
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          <span style={{ marginLeft: '3px', color: '#8B7355' }}>{weather.city}</span>
+        </div>
+      )}
+
+      {/* City input (if geolocation denied) */}
+      {showCityInput && !weather && (
+        <form
+          onSubmit={handleCitySubmit}
+          style={{
+            position: 'absolute', top: '12px', right: '16px', zIndex: 5,
+            background: '#ECE9D8', padding: '8px 10px', borderRadius: '3px',
+            border: '1px solid #808080',
+            boxShadow: '2px 2px 6px rgba(0,0,0,0.2)',
+            display: 'flex', alignItems: 'center', gap: '6px',
+            fontFamily: 'Tahoma, sans-serif', fontSize: '11px',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5a4a2a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          <input
+            type="text"
+            placeholder="Your city..."
+            value={cityDraft}
+            onChange={(e) => setCityDraft(e.target.value)}
+            style={{
+              width: '120px', padding: '3px 6px', border: '1px solid #7F9DB9',
+              borderRadius: '2px', fontSize: '11px', fontFamily: 'Tahoma, sans-serif',
+              outline: 'none',
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              padding: '3px 10px', background: '#ECE9D8', border: '1px solid #003C74',
+              borderRadius: '3px', fontSize: '11px', cursor: 'pointer',
+              boxShadow: '1px 1px 0 #fff inset, -1px -1px 0 #808080 inset',
+            }}
+          >
+            OK
+          </button>
+        </form>
+      )}
 
       {/* XP Notepad Window */}
       <div
@@ -445,12 +701,36 @@ function StylistPage() {
             position: 'relative',
           }}>
             <span
-              onClick={(e) => { e.stopPropagation(); setShowFileMenu(f => !f); }}
+              onClick={(e) => { e.stopPropagation(); setShowFileMenu(f => !f); setShowEditMenu(false); }}
               style={{ cursor: 'pointer', padding: '1px 4px', background: showFileMenu ? '#316AC5' : 'transparent', color: showFileMenu ? '#fff' : '#000', borderRadius: '2px' }}
             ><u>F</u>ile</span>
-            <span style={{ cursor: 'default' }}><u>E</u>dit</span>
-            <span style={{ cursor: 'default' }}><u>S</u>earch</span>
-            <span style={{ cursor: 'default' }}><u>H</u>elp</span>
+            <span
+              onClick={(e) => { e.stopPropagation(); setShowEditMenu(f => !f); setShowFileMenu(false); }}
+              style={{ cursor: 'pointer', padding: '1px 4px', background: showEditMenu ? '#316AC5' : 'transparent', color: showEditMenu ? '#fff' : '#000', borderRadius: '2px' }}
+            ><u>E</u>dit</span>
+            <span
+              onClick={handleToggleSearch}
+              style={{ cursor: 'pointer', padding: '1px 4px', background: showSearch ? '#316AC5' : 'transparent', color: showSearch ? '#fff' : '#000', borderRadius: '2px' }}
+            ><u>S</u>earch</span>
+            <span
+              onClick={() => { setShowHelp(true); setShowFileMenu(false); setShowEditMenu(false); }}
+              style={{ cursor: 'pointer', padding: '1px 4px', borderRadius: '2px' }}
+            ><u>H</u>elp</span>
+            <span style={{ marginLeft: 'auto' }} />
+            <span
+              onClick={handleToggleRoast}
+              style={{
+                cursor: 'pointer', padding: '1px 6px', borderRadius: '2px',
+                background: roastMode ? '#C0513C' : 'transparent',
+                color: roastMode ? '#fff' : '#888',
+                fontSize: '10px', fontWeight: 600, userSelect: 'none',
+                border: roastMode ? '1px solid #8a2010' : '1px solid #bbb',
+                transition: 'all 0.2s',
+              }}
+              title={roastMode ? 'Roast Mode ON' : 'Roast Mode OFF'}
+            >
+              {roastMode ? '\uD83D\uDD25 Roast' : 'Roast'}
+            </span>
 
             {/* File dropdown */}
             {showFileMenu && (
@@ -494,6 +774,29 @@ function StylistPage() {
                 </div>
               </div>
             )}
+
+            {/* Edit dropdown */}
+            {showEditMenu && (
+              <div style={{
+                position: 'absolute', top: '100%', left: 30, zIndex: 30,
+                background: '#fff', border: '1px solid #808080',
+                boxShadow: '2px 2px 6px rgba(0,0,0,0.2)',
+                minWidth: '160px', padding: '2px 0',
+                fontFamily: 'Tahoma, sans-serif', fontSize: '11px',
+              }}>
+                <div
+                  onClick={handleToggleDarkMode}
+                  style={{ padding: '4px 20px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                  onMouseEnter={e => e.currentTarget.style.background = '#316AC5'}
+                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                  onMouseOver={e => e.currentTarget.style.color = '#fff'}
+                  onMouseOut={e => e.currentTarget.style.color = '#000'}
+                >
+                  <span style={{ width: '12px', textAlign: 'center' }}>{darkMode ? '\u2713' : ''}</span>
+                  Dark Mode
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -502,37 +805,37 @@ function StylistPage() {
           <div style={{
             flex: maximized ? 1 : undefined,
             height: maximized ? undefined : Math.max(MIN_H - 60, bodyHeight),
-            display: 'flex', flexDirection: 'column', background: '#fff',
+            display: 'flex', flexDirection: 'column', background: t.bodyBg,
             borderLeft: '2px solid #fff', borderRight: '2px solid #808080',
             borderBottom: '2px solid #808080',
             boxShadow: '2px 2px 10px rgba(0,0,0,0.35), inset 1px 1px 0 #fff',
-            position: 'relative',
+            position: 'relative', transition: 'background 0.3s',
           }}>
             {/* History panel */}
             {showHistory && (
               <div style={{
                 position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                background: '#fff', zIndex: 25, display: 'flex', flexDirection: 'column',
+                background: t.panelBg, zIndex: 25, display: 'flex', flexDirection: 'column',
               }}>
                 <div style={{
-                  padding: '10px 14px', borderBottom: '1px solid #ddd',
+                  padding: '10px 14px', borderBottom: `1px solid ${t.border}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  background: '#ECE9D8',
+                  background: t.panelHeaderBg,
                 }}>
-                  <span style={{ fontWeight: 600, fontSize: '0.85rem', fontFamily: 'Tahoma, sans-serif' }}>Chat History</span>
+                  <span style={{ fontWeight: 600, fontSize: '0.85rem', fontFamily: 'Tahoma, sans-serif', color: t.text }}>Chat History</span>
                   <button
                     onClick={() => setShowHistory(false)}
                     style={{
                       width: '20px', height: '20px', borderRadius: '2px',
-                      border: '1px solid #808080', background: '#ECE9D8',
+                      border: '1px solid #808080', background: t.panelHeaderBg,
                       cursor: 'pointer', fontSize: '12px', display: 'flex',
-                      alignItems: 'center', justifyContent: 'center',
+                      alignItems: 'center', justifyContent: 'center', color: t.text,
                     }}
                   >{'\u2715'}</button>
                 </div>
                 <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
                   {history.length === 0 ? (
-                    <div style={{ padding: '24px', textAlign: 'center', color: '#999', fontSize: '0.8rem' }}>
+                    <div style={{ padding: '24px', textAlign: 'center', color: t.textMuted, fontSize: '0.8rem' }}>
                       No past conversations yet.
                     </div>
                   ) : (
@@ -541,17 +844,17 @@ function StylistPage() {
                         key={session.id}
                         style={{
                           display: 'flex', alignItems: 'center', gap: '8px',
-                          padding: '8px 10px', borderBottom: '1px solid #eee',
-                          cursor: 'pointer', fontSize: '0.8rem',
+                          padding: '8px 10px', borderBottom: `1px solid ${t.border}`,
+                          cursor: 'pointer', fontSize: '0.8rem', color: t.text,
                         }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#E8F0FE'}
+                        onMouseEnter={e => e.currentTarget.style.background = darkMode ? '#333' : '#E8F0FE'}
                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                       >
                         <div style={{ flex: 1 }} onClick={() => handleLoadSession(session)}>
                           <div style={{ fontWeight: 600, marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {session.title}
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: '#888' }}>
+                          <div style={{ fontSize: '0.7rem', color: t.textMuted }}>
                             {new Date(session.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                             {' \u00B7 '}
                             {session.messages.filter(m => m.role === 'user').length} messages
@@ -562,7 +865,7 @@ function StylistPage() {
                           style={{
                             width: '20px', height: '20px', borderRadius: '2px',
                             border: 'none', background: 'transparent',
-                            cursor: 'pointer', fontSize: '12px', color: '#aaa',
+                            cursor: 'pointer', fontSize: '12px', color: t.textMuted,
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             flexShrink: 0,
                           }}
@@ -575,13 +878,120 @@ function StylistPage() {
               </div>
             )}
 
+            {/* Help panel */}
+            {showHelp && (
+              <div style={{
+                position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+                background: t.panelBg, zIndex: 25, display: 'flex', flexDirection: 'column',
+              }}>
+                <div style={{
+                  padding: '10px 14px', borderBottom: `1px solid ${t.border}`,
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  background: t.panelHeaderBg,
+                }}>
+                  <span style={{ fontWeight: 600, fontSize: '0.85rem', fontFamily: 'Tahoma, sans-serif', color: t.text }}>Help - About Boba</span>
+                  <button
+                    onClick={() => setShowHelp(false)}
+                    style={{
+                      width: '20px', height: '20px', borderRadius: '2px',
+                      border: '1px solid #808080', background: t.panelHeaderBg,
+                      cursor: 'pointer', fontSize: '12px', display: 'flex',
+                      alignItems: 'center', justifyContent: 'center', color: t.text,
+                    }}
+                  >{'\u2715'}</button>
+                </div>
+                <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px', fontSize: '0.8rem', lineHeight: 1.7, color: t.text, fontFamily: 'Tahoma, sans-serif' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+                    <img src={bobaImg} alt="Boba" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '1rem' }}>Meet Boba</div>
+                      <div style={{ color: t.textMuted, fontSize: '0.75rem' }}>Your Personal Stylist</div>
+                    </div>
+                  </div>
+
+                  <p style={{ marginBottom: '12px' }}>
+                    Boba is your personal fashion stylist, here to help you look and feel your best. She brings a sharp eye for style, honest opinions, and personalized recommendations to every conversation.
+                  </p>
+
+                  <div style={{ fontWeight: 700, marginBottom: '6px', fontSize: '0.85rem' }}>What Boba Can Do</div>
+                  <p style={{ marginBottom: '4px' }}>Suggest complete outfits for any occasion, whether it's date night, work, casual weekends, or special events.</p>
+                  <p style={{ marginBottom: '4px' }}>Recommend specific pieces with real brands and price estimates you can actually shop.</p>
+                  <p style={{ marginBottom: '4px' }}>Analyze your outfit photos and give honest feedback with suggestions for improvement.</p>
+                  <p style={{ marginBottom: '4px' }}>Factor in your local weather so her suggestions are always practical.</p>
+                  <p style={{ marginBottom: '12px' }}>Remember your style preferences across conversations to give better advice over time.</p>
+
+                  <div style={{ fontWeight: 700, marginBottom: '6px', fontSize: '0.85rem' }}>How to Get the Most Out of Boba</div>
+                  <p style={{ marginBottom: '4px' }}>Be specific about the occasion, budget, and vibe you're going for.</p>
+                  <p style={{ marginBottom: '4px' }}>Upload photos of outfits you're considering for her honest feedback.</p>
+                  <p style={{ marginBottom: '4px' }}>Tell her your favorite brands, colors, or styles so she can learn your taste.</p>
+                  <p style={{ marginBottom: '4px' }}>Try Roast Mode for brutally honest (but always helpful) style critiques.</p>
+                  <p style={{ marginBottom: '12px' }}>Ask for alternatives if a suggestion doesn't feel right. She loves a challenge.</p>
+
+                  <div style={{ fontWeight: 700, marginBottom: '6px', fontSize: '0.85rem' }}>Boba's Rating System</div>
+                  <p style={{ marginBottom: '4px' }}>{'\uD83E\uDDCB\uD83E\uDDCB\uD83E\uDDCB'} Perfect fit for what you asked</p>
+                  <p style={{ marginBottom: '4px' }}>{'\uD83E\uDDCB\uD83E\uDDCB'} Solid option, worth considering</p>
+                  <p style={{ marginBottom: '12px' }}>{'\uD83E\uDDCB'} Decent, but she thinks you can do better</p>
+
+                  <div style={{ fontWeight: 700, marginBottom: '6px', fontSize: '0.85rem' }}>Pro Tips</div>
+                  <p style={{ marginBottom: '4px' }}>The more you chat with Boba, the better she gets at understanding your personal style.</p>
+                  <p style={{ marginBottom: '4px' }}>She works with real product data and current pricing.</p>
+                  <p style={{ marginBottom: '4px' }}>Use the pin button on product cards to save items to your Outfit Planner.</p>
+                  <p style={{ marginBottom: '4px' }}>Use Search in the menu bar to find specific messages in your conversation.</p>
+                </div>
+              </div>
+            )}
+
+            {/* Search bar */}
+            {showSearch && (
+              <div style={{
+                padding: '6px 10px', borderBottom: `1px solid ${t.border}`,
+                display: 'flex', gap: '6px', alignItems: 'center',
+                background: t.panelHeaderBg,
+              }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={t.textMuted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Find in conversation..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  style={{
+                    flex: 1, padding: '4px 8px', border: `1px solid ${t.inputBorder}`,
+                    borderRadius: '3px', fontSize: '11px', fontFamily: 'Tahoma, sans-serif',
+                    outline: 'none', background: t.inputBg, color: t.text,
+                  }}
+                />
+                {searchLower && (
+                  <span style={{ fontSize: '10px', color: t.textMuted, whiteSpace: 'nowrap' }}>
+                    {messages.filter(m => msgMatchesSearch(m)).length} found
+                  </span>
+                )}
+                <button
+                  onClick={() => { setShowSearch(false); setSearchQuery(''); }}
+                  style={{
+                    width: '18px', height: '18px', borderRadius: '2px',
+                    border: 'none', background: 'transparent',
+                    cursor: 'pointer', fontSize: '11px', color: t.textMuted,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}
+                >{'\u2715'}</button>
+              </div>
+            )}
+
             {/* Messages */}
             <div style={{
               flex: 1, overflowY: 'auto', padding: '12px 14px',
               display: 'flex', flexDirection: 'column', gap: '12px',
             }}>
               {messages.map((msg, i) => (
-                <div key={i}>
+                <div key={i} style={{
+                  borderRadius: '8px', padding: msgMatchesSearch(msg) ? '4px' : 0,
+                  background: msgMatchesSearch(msg) ? t.highlight : 'transparent',
+                  transition: 'background 0.2s',
+                }}>
                   {msg.role === 'assistant' ? (
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
                       <img src={bobaImg} alt="Boba" style={{
@@ -590,16 +1000,14 @@ function StylistPage() {
                       }} />
                       <div>
                         <div style={{
-                          background: '#F0F0F0', borderRadius: '4px 12px 12px 12px',
-                          padding: '10px 14px', fontSize: '0.85rem', lineHeight: 1.5, color: '#222',
+                          background: t.bubbleBot, borderRadius: '4px 12px 12px 12px',
+                          padding: '10px 14px', fontSize: '0.85rem', lineHeight: 1.5, color: t.text,
                           maxWidth: '420px',
                         }}>
-                          {msg.content.split('\n').map((line, j, arr) => (
-                            <span key={j}>{line}{j < arr.length - 1 && <br />}</span>
-                          ))}
+                          {renderMessageContent(msg.content)}
                         </div>
-                        <ProductCards products={msg.products} label={messages[i - 1]?.content || 'Outfit'} />
-                        <div style={{ fontSize: '0.65rem', color: '#999', marginTop: '3px' }}>
+                        <ProductCards products={msg.products} label={messages[i - 1]?.content || 'Outfit'} darkMode={darkMode} />
+                        <div style={{ fontSize: '0.65rem', color: t.textMuted, marginTop: '3px' }}>
                           {formatTime(msg.timestamp)}
                         </div>
                       </div>
@@ -607,14 +1015,34 @@ function StylistPage() {
                   ) : (
                     <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                       <div>
+                        {msg.images && msg.images.length > 0 && (
+                          <div style={{
+                            display: 'flex', gap: '4px', justifyContent: 'flex-end',
+                            marginBottom: '4px', flexWrap: 'wrap', maxWidth: '420px',
+                          }}>
+                            {msg.images.map((src, imgIdx) => (
+                              <img
+                                key={imgIdx}
+                                src={src}
+                                alt={`Uploaded ${imgIdx + 1}`}
+                                style={{
+                                  width: msg.images.length === 1 ? '200px' : '100px',
+                                  height: msg.images.length === 1 ? '200px' : '100px',
+                                  objectFit: 'cover', borderRadius: '10px',
+                                  border: `1px solid ${t.userImgBorder}`,
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
                         <div style={{
-                          background: '#DCF8C6', borderRadius: '12px 4px 12px 12px',
-                          padding: '10px 14px', fontSize: '0.85rem', lineHeight: 1.5, color: '#222',
+                          background: t.bubbleUser, borderRadius: '12px 4px 12px 12px',
+                          padding: '10px 14px', fontSize: '0.85rem', lineHeight: 1.5, color: t.text,
                           maxWidth: '420px',
                         }}>
                           {msg.content}
                         </div>
-                        <div style={{ fontSize: '0.65rem', color: '#999', marginTop: '3px', textAlign: 'right' }}>
+                        <div style={{ fontSize: '0.65rem', color: t.textMuted, marginTop: '3px', textAlign: 'right' }}>
                           {formatTime(msg.timestamp)}
                         </div>
                       </div>
@@ -628,8 +1056,8 @@ function StylistPage() {
                     width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0,
                   }} />
                   <div style={{
-                    background: '#F0F0F0', borderRadius: '4px 12px 12px 12px',
-                    padding: '10px 18px', fontSize: '1.1rem', color: '#888',
+                    background: t.bubbleBot, borderRadius: '4px 12px 12px 12px',
+                    padding: '10px 18px', fontSize: '1.1rem', color: t.textMuted,
                     display: 'flex', gap: '4px', alignItems: 'center',
                   }}>
                     <span className="typing-dot" style={{ animationDelay: '0ms' }}>.</span>
@@ -641,31 +1069,90 @@ function StylistPage() {
               <div ref={messagesEndRef} />
             </div>
 
+            {/* Image previews */}
+            {pendingImages.length > 0 && (
+              <div style={{
+                padding: '8px 12px 0', borderTop: `1px solid ${t.border}`, background: t.inputAreaBg,
+                display: 'flex', gap: '6px', flexWrap: 'wrap',
+              }}>
+                {pendingImages.map((img, idx) => (
+                  <div key={idx} style={{ position: 'relative', width: '52px', height: '52px' }}>
+                    <img
+                      src={img.preview}
+                      alt={`Upload ${idx + 1}`}
+                      style={{
+                        width: '52px', height: '52px', objectFit: 'cover',
+                        borderRadius: '6px', border: `1px solid ${t.border}`,
+                      }}
+                    />
+                    <button
+                      onClick={() => handleRemoveImage(idx)}
+                      style={{
+                        position: 'absolute', top: -4, right: -4,
+                        width: '16px', height: '16px', borderRadius: '50%',
+                        border: 'none', background: '#666', color: '#fff',
+                        fontSize: '10px', lineHeight: '16px', cursor: 'pointer',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        padding: 0,
+                      }}
+                    >{'\u2715'}</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Input */}
             <div style={{
-              padding: '10px 12px', borderTop: '1px solid #ddd',
-              display: 'flex', gap: '8px', alignItems: 'center', background: '#fafafa',
+              padding: '10px 12px', borderTop: pendingImages.length > 0 ? 'none' : `1px solid ${t.border}`,
+              display: 'flex', gap: '8px', alignItems: 'center', background: t.inputAreaBg,
             }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleImageSelect}
+                style={{ display: 'none' }}
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={loading || pendingImages.length >= 5}
+                title="Upload image"
+                style={{
+                  width: '36px', height: '36px', borderRadius: '50%',
+                  border: 'none', cursor: loading || pendingImages.length >= 5 ? 'default' : 'pointer',
+                  background: 'transparent', color: loading || pendingImages.length >= 5 ? (darkMode ? '#555' : '#ccc') : t.textMuted,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  flexShrink: 0, transition: 'color 0.2s', fontSize: '18px',
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
+              </button>
               <input
                 ref={inputRef}
                 type="text"
-                placeholder="Ask me anything about style..."
+                placeholder={pendingImages.length > 0 ? 'Add a message or just send the image...' : 'Ask me anything about style...'}
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 disabled={loading}
                 style={{
-                  flex: 1, padding: '10px 14px', border: '1px solid #ccc',
+                  flex: 1, padding: '10px 14px', border: `1px solid ${t.inputBorder}`,
                   borderRadius: '20px', fontSize: '0.85rem', fontFamily: FONT, outline: 'none',
+                  background: t.inputBg, color: t.text,
                 }}
               />
               <button
                 onClick={handleSend}
-                disabled={loading || !input.trim()}
+                disabled={loading || (!input.trim() && pendingImages.length === 0)}
                 style={{
                   width: '36px', height: '36px', borderRadius: '50%',
                   border: 'none', cursor: 'pointer',
-                  background: loading || !input.trim() ? '#ccc' : '#4CAF50',
+                  background: loading || (!input.trim() && pendingImages.length === 0) ? (darkMode ? '#555' : '#ccc') : '#4CAF50',
                   color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   flexShrink: 0, transition: 'background 0.2s',
                 }}

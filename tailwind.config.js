@@ -21,7 +21,7 @@ module.exports = {
       },
       fontFamily: {
         sans: [
-          'Inter',
+          '"Proxima Nova"',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',

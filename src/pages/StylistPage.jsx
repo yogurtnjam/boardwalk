@@ -464,18 +464,16 @@ function StylistPage() {
     try {
       const formData = new FormData();
       formData.append('prompt', prompt);
-      formData.append('messages', JSON.stringify(updated.map(({ role, content }) => ({ role, content }))));
+      formData.append('history', JSON.stringify(updated.map(({ role, content }) => ({ role, content }))));
       if (city) formData.append('location', city);
       if (roastMode) formData.append('roastMode', 'true');
       for (const img of imagesToSend) {
         formData.append('images', img.file);
       }
 
-      const jwt = localStorage.getItem('boardwalk_token');
-      const res = await fetch(`${API_URL}/api/boba`, {
+      const res = await fetch(`${API_URL}/api/stylist/chat`, {
         method: 'POST',
         body: formData,
-        headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
       });
       if (!res.ok) throw new Error('Failed');
       const data = await res.json();

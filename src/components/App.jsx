@@ -7,6 +7,7 @@ import LandingPage from '../pages/LandingPage';
 import PlannerPage from '../pages/PlannerPage';
 import StylistPage from '../pages/StylistPage';
 import LoginPage from '../pages/LoginPage';
+import ProfilePage from '../pages/ProfilePage';
 
 function BobaToast() {
   const { isAuthenticated, user } = useAuth();
@@ -88,6 +89,9 @@ function AppContent() {
         } />
         <Route path="/stylist" element={
           <ProtectedRoute><StylistPage /></ProtectedRoute>
+        } />
+        <Route path="/profile" element={
+          <ProtectedRoute><ProfilePage /></ProtectedRoute>
         } />
       </Routes>
       <BobaToast />

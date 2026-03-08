@@ -336,10 +336,6 @@ function PageContent({ item, side, pageIndex }) {
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       {showFilmStrip && <FilmStrip />}
 
-      {side === 'right' && (
-        <div className="bow-decoration" style={{ position: 'absolute', top: '12%', left: '18%', transform: 'rotate(8deg)' }} />
-      )}
-
       <div style={{
         position: 'absolute',
         top: side === 'left' ? '12%' : '8%',

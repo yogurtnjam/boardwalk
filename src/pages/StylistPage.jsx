@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { boardwalk, windowsXp, boba as bobaImg, heartSticker } from '../images';
+import { useAuth } from '../context/AuthContext';
 import { play } from '../utils/sounds';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
@@ -249,6 +250,7 @@ function saveToHistory(msgs) {
 }
 
 function StylistPage() {
+  const { token } = useAuth();
   const [messages, setMessages] = useState(() => loadCurrent() || [INITIAL_MESSAGE]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -496,15 +498,16 @@ function StylistPage() {
     try {
       const formData = new FormData();
       formData.append('prompt', prompt);
-      formData.append('history', JSON.stringify(updated.map(({ role, content }) => ({ role, content }))));
+      formData.append('messages', JSON.stringify(updated.map(({ role, content }) => ({ role, content }))));
       if (city) formData.append('location', city);
       if (roastMode) formData.append('roastMode', 'true');
       for (const img of imagesToSend) {
         formData.append('images', img.file);
       }
 
-      const res = await fetch(`${API_URL}/api/stylist/chat`, {
+      const res = await fetch(`${API_URL}/api/boba`, {
         method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
       if (!res.ok) throw new Error('Failed');

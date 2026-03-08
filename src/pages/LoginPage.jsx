@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
+import { useAuth } from '../context/AuthContext';
 import { cork, boardwalk } from '../images';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 const XP_FONT = "Tahoma, 'Segoe UI', sans-serif";
 
 const WELCOME_TILES = [
@@ -21,64 +23,24 @@ const BACK_TILES = [
   { char: 'k', bg: '#7A7A7A' },
 ];
 
-const xpInputStyle = {
-  width: '100%',
-  padding: '4px 6px',
-  fontFamily: XP_FONT,
-  fontSize: '12px',
-  border: '1px solid #7F9DB9',
-  borderRadius: '2px',
-  outline: 'none',
-  boxSizing: 'border-box',
-};
-
-const xpBtnStyle = {
-  padding: '4px 24px',
-  fontFamily: XP_FONT,
-  fontSize: '11px',
-  background: '#ECE9D8',
-  border: '1px solid #003C74',
-  borderRadius: '3px',
-  cursor: 'pointer',
-  boxShadow: '1px 1px 0 #fff inset, -1px -1px 0 #808080 inset',
-  color: '#000',
-};
-
 function LoginPage() {
-  const [isRegister, setIsRegister] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const { loginWithGoogle } = useAuth();
+  const navigate = useNavigate();
 
-  const handleGoogleSignIn = () => {
-    window.location.href = `${API_URL}/auth/google`;
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleGoogleSuccess = async (credentialResponse) => {
     setError('');
     setLoading(true);
-
     try {
-      const endpoint = isRegister ? '/auth/register' : '/auth/login';
-      const body = isRegister ? { name, email, password } : { email, password };
-
-      const res = await fetch(`${API_URL}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Something went wrong');
-
-      localStorage.setItem('boardwalk_token', data.token);
-      localStorage.setItem('boardwalk_just_logged_in', 'true');
-      window.location.href = '/';
+      const { isNewUser } = await loginWithGoogle(credentialResponse.credential);
+      if (isNewUser) {
+        navigate('/onboarding', { replace: true });
+      } else {
+        navigate('/', { replace: true });
+      }
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Google sign-in failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -125,6 +87,7 @@ function LoginPage() {
         zIndex: 2,
         animation: 'page-pop-in 0.4s ease-out',
       }}>
+        {/* XP title bar */}
         <div style={{
           background: 'linear-gradient(180deg, #0A246A 0%, #3A6EA5 8%, #4A86C8 40%, #3A6EA5 88%, #0A246A 100%)',
           padding: '3px 4px',
@@ -162,14 +125,15 @@ function LoginPage() {
           </div>
         </div>
 
+        {/* Body */}
         <div style={{
           background: '#ECE9D8',
-          padding: '20px 24px 24px',
+          padding: '24px 24px 28px',
           borderLeft: '2px solid #fff',
           borderRight: '2px solid #808080',
           borderBottom: '2px solid #808080',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
             <div style={{
               width: '40px', height: '40px', borderRadius: '4px',
               background: 'linear-gradient(135deg, #C0392B, #E74C3C)',
@@ -182,123 +146,36 @@ function LoginPage() {
               </svg>
             </div>
             <span style={{ fontSize: '12px', color: '#000' }}>
-              {isRegister ? 'Create an account to get started' : 'Type a user name and password to log in'}
+              Sign in to your Boardwalk account
             </span>
           </div>
 
           {error && (
             <div style={{
-              fontSize: '11px', color: '#C0392B', marginBottom: '10px',
+              fontSize: '11px', color: '#C0392B', marginBottom: '14px',
               padding: '4px 8px', background: '#FDE8E8', border: '1px solid #E8A0A0', borderRadius: '2px',
             }}>
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
-            {isRegister && (
-              <div style={{ marginBottom: '10px' }}>
-                <label style={{ display: 'block', fontSize: '12px', color: '#000', marginBottom: '3px' }}>
-                  Name:
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  style={xpInputStyle}
-                  required
-                />
-              </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+            {loading ? (
+              <div style={{ fontSize: '12px', color: '#808080', padding: '10px 0' }}>Signing in...</div>
+            ) : (
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => setError('Google sign-in failed. Please try again.')}
+                useOneTap={false}
+                shape="rectangular"
+                text="signin_with"
+                size="large"
+                width="300"
+              />
             )}
-
-            <div style={{ marginBottom: '10px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#000', marginBottom: '3px' }}>
-                {isRegister ? 'Email:' : 'Username:'}
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                style={xpInputStyle}
-                required
-              />
+            <div style={{ fontSize: '10px', color: '#808080', textAlign: 'center', marginTop: '4px' }}>
+              Boardwalk uses Google to keep your account secure.
             </div>
-
-            <div style={{ marginBottom: '14px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#000', marginBottom: '3px' }}>
-                Password:
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                style={xpInputStyle}
-                required
-                minLength={6}
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginBottom: '14px' }}>
-              <button
-                type="submit"
-                disabled={loading}
-                style={{ ...xpBtnStyle, opacity: loading ? 0.6 : 1 }}
-                onMouseEnter={(e) => e.currentTarget.style.background = '#D4D0C8'}
-                onMouseLeave={(e) => e.currentTarget.style.background = '#ECE9D8'}
-              >
-                {loading ? '...' : 'OK'}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setIsRegister(!isRegister); setError(''); }}
-                style={{ ...xpBtnStyle, borderColor: '#808080' }}
-                onMouseEnter={(e) => e.currentTarget.style.background = '#D4D0C8'}
-                onMouseLeave={(e) => e.currentTarget.style.background = '#ECE9D8'}
-              >
-                {isRegister ? 'Log in' : 'Sign up'}
-              </button>
-            </div>
-          </form>
-
-          <div style={{ borderTop: '1px solid #808080', paddingTop: '12px' }}>
-            <div style={{ fontSize: '11px', color: '#808080', textAlign: 'center', marginBottom: '8px' }}>
-              or continue with
-            </div>
-            <button
-              onClick={handleGoogleSignIn}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                width: '100%',
-                padding: '8px 16px',
-                background: '#fff',
-                border: '1px solid #7F9DB9',
-                borderRadius: '3px',
-                fontFamily: XP_FONT,
-                fontSize: '12px',
-                color: '#000',
-                cursor: 'pointer',
-                boxShadow: 'inset 0 1px 0 #fff',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = '#E8F0FE';
-                e.currentTarget.style.borderColor = '#4A86C8';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = '#fff';
-                e.currentTarget.style.borderColor = '#7F9DB9';
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-              </svg>
-              Sign in with Google
-            </button>
           </div>
         </div>
       </div>

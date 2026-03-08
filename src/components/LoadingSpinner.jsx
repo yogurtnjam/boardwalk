@@ -1,3 +1,5 @@
+import React from 'react';
+
 function LoadingSpinner({ message = 'Loading...' }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 gap-4">

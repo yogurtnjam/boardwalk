@@ -1,3 +1,4 @@
+import React from 'react';
 import { Heart, Calendar } from 'lucide-react';
 
 function ProductCard({ product }) {

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { boardwalk, windowsXp, boba as bobaImg } from '../images';
+import { boardwalk, windowsXp, boba as bobaImg, heartSticker } from '../images';
+import { play } from '../utils/sounds';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 const FONT = "'Proxima Nova', system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -61,12 +62,32 @@ function renderMessageContent(text) {
 function PinBtn({ product, label }) {
   const [pinned, setPinned] = useState(false);
   const [animating, setAnimating] = useState(false);
+  const [hearts, setHearts] = useState([]);
+  const btnRef = useRef(null);
+
+  const spawnHearts = () => {
+    const newHearts = Array.from({ length: 5 }, (_, i) => ({
+      id: Date.now() + i,
+      driftX: `${Math.random() * 30 - 15}px`,
+      driftMid: `${Math.random() * 24 - 12}px`,
+      driftEnd: `${Math.random() * 36 - 18}px`,
+      spin: `${Math.random() * 20 - 10}deg`,
+      spinMid: `${Math.random() * 16 - 8}deg`,
+      spinEnd: `${Math.random() * 24 - 12}deg`,
+      duration: `${0.8 + Math.random() * 0.5}s`,
+      delay: i * 80,
+      left: `${-6 + Math.random() * 20}px`,
+    }));
+    setHearts(newHearts);
+    setTimeout(() => setHearts([]), 1600);
+  };
 
   const handlePin = (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (pinned) return;
     setAnimating(true);
+    spawnHearts();
     setTimeout(() => {
       setAnimating(false);
       setPinned(true);
@@ -83,29 +104,56 @@ function PinBtn({ product, label }) {
         };
         const updated = [item, ...existing].slice(0, 30);
         localStorage.setItem('boardwalk_planner_outfits', JSON.stringify(updated));
-      } catch { /* ignore */ }
+      } catch {}
     }, 600);
   };
 
   return (
-    <button
-      onClick={handlePin}
-      style={{
-        position: 'absolute', top: 4, right: 4,
-        width: '22px', height: '22px', borderRadius: '50%',
-        border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: pinned ? '#E8F5E9' : 'rgba(255,255,255,0.9)',
-        cursor: pinned ? 'default' : 'pointer',
-        fontSize: '12px', lineHeight: 1,
-        boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
-        transition: 'background 0.2s',
-      }}
-      title={pinned ? 'Saved to Planner' : 'Pin to Planner'}
-    >
-      <span className={animating ? 'pin-push' : ''} style={{ display: 'inline-block' }}>
-        {pinned ? '\u2714' : '\uD83D\uDCCC'}
-      </span>
-    </button>
+    <div style={{ position: 'absolute', top: 4, right: 4 }}>
+      {hearts.map((h) => (
+        <img
+          key={h.id}
+          src={heartSticker}
+          alt=""
+          className="heart-float"
+          style={{
+            width: '28px',
+            height: '28px',
+            left: h.left,
+            top: '-4px',
+            animationDelay: `${h.delay}ms`,
+            '--drift-x': h.driftX,
+            '--drift-mid': h.driftMid,
+            '--drift-end': h.driftEnd,
+            '--spin': h.spin,
+            '--spin-mid': h.spinMid,
+            '--spin-end': h.spinEnd,
+            '--duration': h.duration,
+          }}
+        />
+      ))}
+      <button
+        ref={btnRef}
+        onClick={handlePin}
+        style={{
+          position: 'relative',
+          width: '22px', height: '22px', borderRadius: '50%',
+          border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: pinned ? '#E8F5E9' : 'rgba(255,255,255,0.9)',
+          cursor: pinned ? 'default' : 'pointer',
+          fontSize: '12px', lineHeight: 1,
+          boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
+          transition: 'background 0.2s',
+        }}
+        title={pinned ? 'Saved to Planner' : 'Pin to Planner'}
+      >
+        <span className={animating ? 'pin-push' : ''} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          {pinned
+            ? <img src={heartSticker} alt="Saved" style={{ width: '16px', height: '16px', objectFit: 'contain' }} />
+            : '\uD83D\uDCCC'}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -142,7 +190,6 @@ function ProductCards({ products, label, darkMode }) {
   );
 }
 
-// Resize handle component
 const HANDLE_SIZE = 8;
 const HANDLES = [
   { key: 'n',  cursor: 'ns-resize',   style: { top: -3, left: HANDLE_SIZE, right: HANDLE_SIZE, height: HANDLE_SIZE } },
@@ -179,12 +226,12 @@ function loadCurrent() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 1) return parsed;
     }
-  } catch { /* ignore */ }
+  } catch {}
   return null;
 }
 
 function saveCurrent(msgs) {
-  try { localStorage.setItem(STORAGE_CURRENT, JSON.stringify(msgs)); } catch { /* ignore */ }
+  try { localStorage.setItem(STORAGE_CURRENT, JSON.stringify(msgs)); } catch {}
 }
 
 function loadHistory() {
@@ -192,13 +239,13 @@ function loadHistory() {
 }
 
 function saveToHistory(msgs) {
-  if (msgs.length <= 1) return; // don't save empty chats
+  if (msgs.length <= 1) return;
   const firstUserMsg = msgs.find(m => m.role === 'user');
   const title = firstUserMsg ? firstUserMsg.content.slice(0, 60) : 'Chat';
   const history = loadHistory();
   const session = { id: Date.now().toString(), title, messages: msgs, timestamp: new Date().toISOString() };
   const updated = [session, ...history].slice(0, 20);
-  try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(updated)); } catch { /* ignore */ }
+  try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(updated)); } catch {}
 }
 
 function StylistPage() {
@@ -217,17 +264,14 @@ function StylistPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showHelp, setShowHelp] = useState(false);
 
-  // Position & size
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [size, setSize] = useState({ w: DEFAULT_W, h: DEFAULT_H });
 
-  // Dragging
   const [dragging, setDragging] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
   const windowRef = useRef(null);
 
-  // Resizing
-  const [resizing, setResizing] = useState(null); // which handle key
+  const [resizing, setResizing] = useState(null);
   const resizeStart = useRef({ mouseX: 0, mouseY: 0, x: 0, y: 0, w: 0, h: 0 });
 
   const messagesEndRef = useRef(null);
@@ -235,16 +279,13 @@ function StylistPage() {
   const fileInputRef = useRef(null);
   const searchInputRef = useRef(null);
 
-  // Image uploads
   const [pendingImages, setPendingImages] = useState([]);
 
-  // Weather & location
   const [city, setCity] = useState(() => localStorage.getItem(STORAGE_CITY) || '');
   const [weather, setWeather] = useState(null);
   const [showCityInput, setShowCityInput] = useState(false);
   const [cityDraft, setCityDraft] = useState('');
 
-  // Fetch weather for a city
   const fetchWeather = useCallback(async (cityName) => {
     try {
       const res = await fetch(`${API_URL}/api/weather?city=${encodeURIComponent(cityName)}`);
@@ -253,10 +294,9 @@ function StylistPage() {
       setWeather(data);
       setCity(data.city || cityName);
       localStorage.setItem(STORAGE_CITY, data.city || cityName);
-    } catch { /* ignore */ }
+    } catch {}
   }, []);
 
-  // Detect location on mount
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_CITY);
     if (saved) {
@@ -296,16 +336,13 @@ function StylistPage() {
     fetchWeather(trimmed);
   };
 
-  // Center on mount
   useEffect(() => {
     const x = Math.max(0, (window.innerWidth - DEFAULT_W) / 2);
     setPos({ x, y: 60 });
   }, []);
 
-  // Persist messages to localStorage on change
   useEffect(() => { saveCurrent(messages); }, [messages]);
 
-  // Close menus on outside click
   useEffect(() => {
     if (!showFileMenu && !showEditMenu) return;
     const close = () => { setShowFileMenu(false); setShowEditMenu(false); };
@@ -334,7 +371,7 @@ function StylistPage() {
 
   const handleDeleteSession = (id) => {
     const updated = loadHistory().filter(s => s.id !== id);
-    try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(updated)); } catch { /* ignore */ }
+    try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(updated)); } catch {}
     setHistory(updated);
   };
 
@@ -370,7 +407,6 @@ function StylistPage() {
   useEffect(scrollToBottom, [messages]);
   useEffect(() => { inputRef.current?.focus(); }, [minimized]);
 
-  // ── Drag handlers ──
   const onTitleMouseDown = (e) => {
     if (maximized) return;
     const rect = windowRef.current.getBoundingClientRect();
@@ -387,7 +423,6 @@ function StylistPage() {
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }, [dragging]);
 
-  // ── Resize handlers ──
   const onResizeMouseDown = (handleKey) => (e) => {
     if (maximized) return;
     e.stopPropagation();
@@ -423,17 +458,14 @@ function StylistPage() {
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }, [resizing]);
 
-  // ── Image handling ──
   const handleImageSelect = (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     const allowed = files.filter(f => f.type.startsWith('image/')).slice(0, 5 - pendingImages.length);
     if (allowed.length === 0) return;
 
-    // Create preview URLs
     const withPreviews = allowed.map(f => ({ file: f, preview: URL.createObjectURL(f) }));
     setPendingImages(prev => [...prev, ...withPreviews].slice(0, 5));
-    // Reset file input so same file can be re-selected
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -445,7 +477,6 @@ function StylistPage() {
     });
   };
 
-  // ── Send message ──
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
     const hasImages = pendingImages.length > 0;
@@ -460,6 +491,7 @@ function StylistPage() {
     const imagesToSend = [...pendingImages];
     setPendingImages([]);
     setLoading(true);
+    play('send');
 
     try {
       const formData = new FormData();
@@ -481,11 +513,11 @@ function StylistPage() {
       const data = await res.json();
       const raw = data.response || data.message || "Hmm, I couldn't think of a response!";
       const products = data.products || [];
+      play('receive');
       setMessages(prev => [...prev, {
         role: 'assistant', content: stripMarkdown(raw), timestamp: new Date(), products,
       }]);
 
-      // Save suggestion to localStorage if products were returned
       if (products.length > 0) {
         try {
           const existing = JSON.parse(localStorage.getItem('boardwalk_suggestions') || '[]');
@@ -498,7 +530,7 @@ function StylistPage() {
           };
           const updatedSuggestions = [suggestion, ...existing].slice(0, 10);
           localStorage.setItem('boardwalk_suggestions', JSON.stringify(updatedSuggestions));
-        } catch { /* ignore storage errors */ }
+        } catch {}
       }
     } catch {
       setMessages(prev => [...prev, {
@@ -513,14 +545,12 @@ function StylistPage() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
   };
 
-  // ── Window style ──
   const windowStyle = maximized
     ? { position: 'fixed', top: 36, left: 0, right: 0, bottom: 0, zIndex: 10 }
     : { position: 'absolute', left: pos.x, top: pos.y, width: size.w, zIndex: 10 };
 
-  const bodyHeight = maximized ? undefined : size.h - 60; // subtract title + menu height
+  const bodyHeight = maximized ? undefined : size.h - 60;
 
-  // Dark mode theme
   const t = darkMode ? {
     bodyBg: '#1e1e1e', bubbleBot: '#2d2d2d', bubbleUser: '#005c4b',
     text: '#e0e0e0', textMuted: '#888', inputBg: '#333', inputBorder: '#555',
@@ -551,7 +581,6 @@ function StylistPage() {
         fontFamily: FONT,
       }}
     >
-      {/* Boardwalk title */}
       <img
         src={boardwalk}
         alt="Boardwalk"
@@ -562,7 +591,6 @@ function StylistPage() {
         }}
       />
 
-      {/* Weather badge */}
       {weather && (
         <div
           style={{
@@ -587,7 +615,6 @@ function StylistPage() {
         </div>
       )}
 
-      {/* City input (if geolocation denied) */}
       {showCityInput && !weather && (
         <form
           onSubmit={handleCitySubmit}
@@ -628,7 +655,6 @@ function StylistPage() {
         </form>
       )}
 
-      {/* XP Notepad Window */}
       <div
         ref={windowRef}
         style={{
@@ -638,7 +664,6 @@ function StylistPage() {
           userSelect: resizing ? 'none' : undefined,
         }}
       >
-        {/* Resize handles (only when not maximized) */}
         {!maximized && !minimized && HANDLES.map(({ key, cursor, style }) => (
           <div
             key={key}
@@ -647,7 +672,6 @@ function StylistPage() {
           />
         ))}
 
-        {/* ── Title Bar ── */}
         <div
           onMouseDown={onTitleMouseDown}
           style={{
@@ -692,7 +716,6 @@ function StylistPage() {
           </div>
         </div>
 
-        {/* ── Menu Bar ── */}
         {!minimized && (
           <div style={{
             background: '#ECE9D8', padding: '2px 6px', fontSize: '11px',
@@ -732,7 +755,6 @@ function StylistPage() {
               {roastMode ? '\uD83D\uDD25 Roast' : 'Roast'}
             </span>
 
-            {/* File dropdown */}
             {showFileMenu && (
               <div style={{
                 position: 'absolute', top: '100%', left: 0, zIndex: 30,
@@ -775,7 +797,6 @@ function StylistPage() {
               </div>
             )}
 
-            {/* Edit dropdown */}
             {showEditMenu && (
               <div style={{
                 position: 'absolute', top: '100%', left: 30, zIndex: 30,
@@ -786,13 +807,27 @@ function StylistPage() {
               }}>
                 <div
                   onClick={handleToggleDarkMode}
-                  style={{ padding: '4px 20px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                  style={{ padding: '4px 14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#316AC5'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   onMouseOver={e => e.currentTarget.style.color = '#fff'}
                   onMouseOut={e => e.currentTarget.style.color = '#000'}
                 >
-                  <span style={{ width: '12px', textAlign: 'center' }}>{darkMode ? '\u2713' : ''}</span>
+                  <div style={{
+                    width: '28px', height: '14px', borderRadius: '7px',
+                    background: darkMode ? '#4CAF50' : '#bbb',
+                    position: 'relative', flexShrink: 0,
+                    transition: 'background 0.25s',
+                  }}>
+                    <div style={{
+                      width: '10px', height: '10px', borderRadius: '50%',
+                      background: '#fff',
+                      position: 'absolute', top: '2px',
+                      left: darkMode ? '16px' : '2px',
+                      transition: 'left 0.25s',
+                      boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+                    }} />
+                  </div>
                   Dark Mode
                 </div>
               </div>
@@ -800,7 +835,6 @@ function StylistPage() {
           </div>
         )}
 
-        {/* ── Body ── */}
         {!minimized && (
           <div style={{
             flex: maximized ? 1 : undefined,
@@ -811,7 +845,6 @@ function StylistPage() {
             boxShadow: '2px 2px 10px rgba(0,0,0,0.35), inset 1px 1px 0 #fff',
             position: 'relative', transition: 'background 0.3s',
           }}>
-            {/* History panel */}
             {showHistory && (
               <div style={{
                 position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
@@ -878,7 +911,6 @@ function StylistPage() {
               </div>
             )}
 
-            {/* Help panel */}
             {showHelp && (
               <div style={{
                 position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
@@ -941,7 +973,6 @@ function StylistPage() {
               </div>
             )}
 
-            {/* Search bar */}
             {showSearch && (
               <div style={{
                 padding: '6px 10px', borderBottom: `1px solid ${t.border}`,
@@ -981,7 +1012,6 @@ function StylistPage() {
               </div>
             )}
 
-            {/* Messages */}
             <div style={{
               flex: 1, overflowY: 'auto', padding: '12px 14px',
               display: 'flex', flexDirection: 'column', gap: '12px',
@@ -1069,7 +1099,6 @@ function StylistPage() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Image previews */}
             {pendingImages.length > 0 && (
               <div style={{
                 padding: '8px 12px 0', borderTop: `1px solid ${t.border}`, background: t.inputAreaBg,
@@ -1101,7 +1130,6 @@ function StylistPage() {
               </div>
             )}
 
-            {/* Input */}
             <div style={{
               padding: '10px 12px', borderTop: pendingImages.length > 0 ? 'none' : `1px solid ${t.border}`,
               display: 'flex', gap: '8px', alignItems: 'center', background: t.inputAreaBg,
@@ -1166,7 +1194,6 @@ function StylistPage() {
           </div>
         )}
 
-        {/* Bottom XP border */}
         {!minimized && (
           <div style={{ height: '3px', background: 'linear-gradient(180deg, #808080, #404040)', borderRadius: '0 0 4px 4px' }} />
         )}

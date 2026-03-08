@@ -6,7 +6,9 @@ import frame1 from '../Images/frame1.png';
 import frame2 from '../Images/frame2.png';
 import frame3 from '../Images/frame3.png';
 import retroPc from '../Images/retro-pc.png';
+import plannerCover from '../Images/planner-cover.png';
 import windowsXp from '../Images/windows-xp.jpg';
+import heartSticker from '../Images/heart-sticker.png';
 
 export {
   boardwalk,
@@ -16,6 +18,8 @@ export {
   frame1,
   frame2,
   frame3,
+  heartSticker,
+  plannerCover,
   retroPc,
   windowsXp,
 };

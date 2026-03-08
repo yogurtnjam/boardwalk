@@ -1,21 +1,26 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 
+const CONDITION_LABELS = {
+  Clear: 'sunny', Clouds: 'cloudy', Rain: 'rainy', Drizzle: 'drizzly',
+  Thunderstorm: 'stormy', Snow: 'snowy', Mist: 'misty', Fog: 'foggy', Haze: 'hazy',
+};
+
 function stripMarkdown(text) {
   return text
-    .replace(/#{1,6}\s+/g, '')           // headers
-    .replace(/\*\*(.+?)\*\*/g, '$1')     // bold
-    .replace(/\*(.+?)\*/g, '$1')         // italic
-    .replace(/__(.+?)__/g, '$1')         // bold underscores
-    .replace(/_(.+?)_/g, '$1')           // italic underscores
-    .replace(/`(.+?)`/g, '$1')           // inline code
-    .replace(/^\s*[-*+]\s+/gm, '')       // unordered list bullets
-    .replace(/^\s*\d+\.\s+/gm, '')       // numbered lists
-    .replace(/\[(.+?)\]\(.+?\)/g, '$1')  // links - just the text
-    .replace(/\u2014/g, ', ')            // em dashes
-    .replace(/\u2013/g, ', ')            // en dashes
-    .replace(/\n{3,}/g, '\n\n')          // collapse excess newlines
+    .replace(/#{1,6}\s+/g, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/_(.+?)_/g, '$1')
+    .replace(/`(.+?)`/g, '$1')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/^\s*\d+\.\s+/gm, '')
+    .replace(/\[(.+?)\]\(.+?\)/g, '$1')
+    .replace(/\u2014/g, ', ')
+    .replace(/\u2013/g, ', ')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -71,7 +76,6 @@ function BobaChat({ onClose }) {
 
   useEffect(scrollToBottom, [messages]);
 
-  // Detect product images on the page when chat opens
   useEffect(() => {
     const images = [];
     const imgElements = document.querySelectorAll('img[alt]');
@@ -80,15 +84,12 @@ function BobaChat({ onClose }) {
       const src = img.src || '';
       const alt = img.alt || '';
 
-      // Skip placeholders, icons, logos
       if (!src || src.includes('placeholder') || src.includes('icon') || src.includes('logo')) return;
       if (alt.length < 3) return;
 
-      // Check if the image is inside a product-related context
       const parent = img.closest('[class*="product"], [class*="group"], [class*="vibe"]');
       if (!parent) return;
 
-      // Avoid duplicates
       if (images.some(i => i.src === src)) return;
 
       images.push({ src, alt });
@@ -99,6 +100,42 @@ function BobaChat({ onClose }) {
 
   useEffect(() => {
     inputRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const today = new Date().toDateString();
+    if (localStorage.getItem('boardwalk_checkin_date') === today) return;
+
+    const buildGreeting = (weather) => {
+      const hour = new Date().getHours();
+      const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+      const desc = CONDITION_LABELS[weather.condition] || weather.description;
+      return `${greeting}! It's ${Math.round(weather.temp)}\u00B0F and ${desc} in ${weather.city} today. Want me to put something together?`;
+    };
+
+    const addCheckin = (weather) => {
+      localStorage.setItem('boardwalk_checkin_date', today);
+      setMessages(prev => [...prev, { role: 'assistant', content: buildGreeting(weather), products: [] }]);
+    };
+
+    const savedCity = localStorage.getItem('boardwalk_city');
+    if (savedCity) {
+      fetch(`${API_URL}/api/weather?city=${encodeURIComponent(savedCity)}`)
+        .then(res => { if (!res.ok) throw new Error(); return res.json(); })
+        .then(addCheckin)
+        .catch(() => {});
+    } else if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          fetch(`${API_URL}/api/weather/geo?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`)
+            .then(res => { if (!res.ok) throw new Error(); return res.json(); })
+            .then(addCheckin)
+            .catch(() => {});
+        },
+        () => {},
+        { timeout: 5000 },
+      );
+    }
   }, []);
 
   const toggleImage = (src) => {
@@ -130,7 +167,6 @@ function BobaChat({ onClose }) {
         updatedMessages.map(({ role, content }) => ({ role, content }))
       ));
 
-      // Attach selected images as blobs
       const imageUrls = [...selectedImages];
       for (let i = 0; i < imageUrls.length; i++) {
         try {
@@ -139,13 +175,14 @@ function BobaChat({ onClose }) {
           const ext = blob.type.split('/')[1] || 'jpg';
           formData.append('images', new File([blob], `product-${i}.${ext}`, { type: blob.type }));
         } catch {
-          // Skip images that fail to fetch
         }
       }
 
+      const jwt = localStorage.getItem('boardwalk_token');
       const response = await fetch(`${API_URL}/api/boba`, {
         method: 'POST',
         body: formData,
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
       });
 
       if (!response.ok) throw new Error('Failed to get response');
@@ -171,7 +208,6 @@ function BobaChat({ onClose }) {
 
   return (
     <div className="boba-chat">
-      {/* Header */}
       <div className="boba-chat-header">
         <span className="boba-chat-title">Chat with Boba</span>
         <button onClick={onClose} className="boba-chat-close" aria-label="Close chat">
@@ -181,7 +217,6 @@ function BobaChat({ onClose }) {
         </button>
       </div>
 
-      {/* Messages */}
       <div className="boba-chat-messages">
         {messages.map((msg, i) => (
           <div key={i}>
@@ -201,7 +236,6 @@ function BobaChat({ onClose }) {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Image suggestion bar */}
       {detectedImages.length > 0 && (
         <div className="boba-image-suggestions">
           <div className="boba-image-suggestions-label">Attach product images:</div>
@@ -220,7 +254,6 @@ function BobaChat({ onClose }) {
         </div>
       )}
 
-      {/* Input */}
       <div className="boba-chat-input-area">
         <input
           ref={inputRef}

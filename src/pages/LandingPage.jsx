@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { boardwalk, cork, retroPc } from '../images';
 
 
 const FONT_MAIN = "'Proxima Nova', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-// Paired positions — each pair is [left, right] so cards always fill symmetrically
 const LEFT_SLOTS = [
   { left: '1%',  top: '5%',   w: 150, h: 190, rotate: -4 },
   { left: '13%', top: '2%',   w: 130, h: 170, rotate: 3 },
@@ -28,10 +27,9 @@ function LandingPage() {
     try {
       const stored = JSON.parse(localStorage.getItem('boardwalk_suggestions') || '[]');
       setSuggestions(stored);
-    } catch { /* ignore */ }
+    } catch {}
   }, []);
 
-  // Collect all product thumbnails from suggestions
   const allThumbs = [];
   suggestions.forEach((s) => {
     (s.products || []).forEach((p) => {
@@ -41,7 +39,6 @@ function LandingPage() {
     });
   });
 
-  // Distribute evenly: alternate left, right so it's always symmetric
   const maxPerSide = Math.min(LEFT_SLOTS.length, RIGHT_SLOTS.length);
   const perSide = Math.min(Math.floor(allThumbs.length / 2), maxPerSide);
   const leftCards = allThumbs.slice(0, perSide);
@@ -69,7 +66,6 @@ function LandingPage() {
         fontFamily: FONT_MAIN,
       }}
     >
-      {/* Boardwalk ransom-note title */}
       <img
         src={boardwalk}
         alt="Boardwalk"
@@ -84,7 +80,6 @@ function LandingPage() {
         }}
       />
 
-      {/* Collage area */}
       <div
         style={{
           position: 'relative',
@@ -94,7 +89,6 @@ function LandingPage() {
           minHeight: 0,
         }}
       >
-        {/* ── Floating Pinterest-style cards ── */}
         {cards.map((card, i) => {
           const slot = card.slot;
           const posStyle = {};
@@ -127,7 +121,6 @@ function LandingPage() {
                 alt={card.title || ''}
                 style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               />
-              {/* Aesthetic name overlay on hover */}
               <div
                 style={{
                   position: 'absolute',
@@ -151,7 +144,6 @@ function LandingPage() {
           );
         })}
 
-        {/* ── Center — Retro PC Monitor ── */}
         <div
           style={{
             position: 'relative',
@@ -167,7 +159,6 @@ function LandingPage() {
             style={{ width: '100%', position: 'relative', zIndex: 3, pointerEvents: 'none' }}
           />
 
-          {/* Sticky note on screen */}
           <Link
             to="/stylist"
             style={{

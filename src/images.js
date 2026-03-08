@@ -9,9 +9,13 @@ import retroPc from '../Images/retro-pc.png';
 import plannerCover from '../Images/planner-cover.png';
 import windowsXp from '../Images/windows-xp.jpg';
 import heartSticker from '../Images/heart-sticker.png';
+import boardwalkLogo from '../Images/boardwalk-logo.png';
+import onboardingQuiz from '../Images/onboarding-quiz.png';
+import welcomeBack from '../Images/welcome-back.png';
 
 export {
   boardwalk,
+  boardwalkLogo,
   boba,
   chatBackground,
   cork,
@@ -19,7 +23,9 @@ export {
   frame2,
   frame3,
   heartSticker,
+  onboardingQuiz,
   plannerCover,
   retroPc,
+  welcomeBack,
   windowsXp,
 };

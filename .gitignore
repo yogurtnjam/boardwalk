@@ -29,3 +29,5 @@ yarn-error.log*
 
 # ESLint cache
 .eslintcache
+
+plans

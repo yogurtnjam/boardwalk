@@ -192,10 +192,10 @@ function ProfilePage() {
     setPrefsSaving(true);
     setPrefsSaved(false);
     try {
-      await fetch(`${API_URL}/auth/preferences`, {
-        method: 'PUT',
+      await fetch(`${API_URL}/api/auth/preferences`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ sizes, sustainability, budgetMin, budgetMax, fabricLikes, fabricAvoids, styleIcon, shoppingGoal }),
+        body: JSON.stringify({ aesthetics: user?.aesthetics ?? [], sizes, sustainability, budgetMin, budgetMax, fabricLikes, fabricAvoids, styleIcon, shoppingGoal }),
       });
       setPrefsSaved(true);
       setTimeout(() => setPrefsSaved(false), 2000);

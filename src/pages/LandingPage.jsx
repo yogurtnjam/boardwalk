@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { boardwalk, cork, retroPc } from '../images';
+import FortuneCookie from '../components/FortuneCookie';
 
 
 const FONT_MAIN = "'Proxima Nova', system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -64,6 +65,7 @@ function LandingPage() {
         position: 'relative',
         overflow: 'hidden',
         fontFamily: FONT_MAIN,
+        animation: 'page-fade-in 0.5s ease-out',
       }}
     >
       <img
@@ -77,6 +79,7 @@ function LandingPage() {
           position: 'relative',
           zIndex: 2,
           flexShrink: 0,
+          animation: 'page-slide-up 0.6s ease-out',
         }}
       />
 
@@ -151,6 +154,7 @@ function LandingPage() {
             maxWidth: '65vw',
             margin: '0 auto',
             zIndex: 2,
+            animation: 'page-slide-up 0.7s ease-out',
           }}
         >
           <img
@@ -186,6 +190,7 @@ function LandingPage() {
           </Link>
         </div>
       </div>
+      <FortuneCookie />
     </main>
   );
 }

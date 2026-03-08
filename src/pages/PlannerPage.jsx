@@ -654,6 +654,7 @@ function PlannerPage() {
         fontFamily: FONT,
         position: 'relative',
         cursor: screenshotMode ? 'pointer' : undefined,
+        animation: 'page-fade-in 0.5s ease-out',
       }}
       onClick={screenshotMode ? () => setScreenshotMode(false) : undefined}
     >
@@ -668,7 +669,7 @@ function PlannerPage() {
         />
       )}
 
-      <div className={`book-wrapper${!coverOpen ? ' closed' : ''}${screenshotMode ? ' screenshot-spread' : ''}`}>
+      <div className={`book-wrapper${!coverOpen ? ' closed' : ''}${screenshotMode ? ' screenshot-spread' : ''}`} style={{ animation: 'page-slide-up 0.5s ease-out' }}>
         {!screenshotMode && <div className="book-cover" />}
 
         {!screenshotMode && (

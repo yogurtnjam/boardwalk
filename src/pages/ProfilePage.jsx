@@ -295,6 +295,7 @@ function ProfilePage() {
       paddingTop: 100,
       paddingBottom: 40,
       fontFamily: FONT,
+      animation: 'page-fade-in 0.5s ease-out',
     }}>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
 
@@ -306,6 +307,7 @@ function ProfilePage() {
         justifyContent: 'center',
         margin: '0 auto',
         padding: '0 20px 20px',
+        animation: 'page-slide-up 0.5s ease-out',
       }}>
 
         {/* ═══ ROW 1, LEFT: User Profile ═══ */}

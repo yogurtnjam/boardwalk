@@ -252,11 +252,10 @@ function saveToHistory(msgs) {
 }
 
 function BobaRain() {
-  const [drops] = useState(() => Array.from({ length: 14 }, () => ({
+  const [drops] = useState(() => Array.from({ length: 15 }, () => ({
     left: Math.random() * 90 + 2,
     size: 28 + Math.random() * 16,
-    dur: 2.2 + Math.random() * 1.5,
-    delay: Math.random() * 1.0,
+    delay: Math.random() * 0.6,
     spin: Math.round((Math.random() - 0.5) * 40),
   })));
   return (
@@ -267,11 +266,11 @@ function BobaRain() {
         <span key={i} style={{
           position: 'absolute', left: `${d.left}%`, top: '-32px',
           fontSize: `${d.size}px`,
-          animation: `bf-${i} ${d.dur}s ${d.delay}s linear forwards`,
+          animation: `bf-${i} 2s ${d.delay}s linear forwards`,
         }}>{'\uD83E\uDDCB'}</span>
       ))}
       <style>{drops.map((d, i) =>
-        `@keyframes bf-${i}{0%{transform:translateY(0) rotate(0deg);opacity:1}80%{opacity:1}100%{transform:translateY(800px) rotate(${d.spin}deg);opacity:0}}`
+        `@keyframes bf-${i}{0%{transform:translateY(0) rotate(0deg);opacity:1}70%{opacity:1}100%{transform:translateY(800px) rotate(${d.spin}deg);opacity:0}}`
       ).join('')}</style>
     </div>
   );
@@ -520,9 +519,19 @@ function StylistPage() {
     setLoading(true);
     play('send');
 
-    if (prompt.trim().toLowerCase() === 'boba') {
+    const trimmedLower = prompt.trim().toLowerCase();
+    if (trimmedLower === 'boba' || trimmedLower === '\uD83E\uDDCB') {
       setBobaRain(true);
-      setTimeout(() => setBobaRain(false), 4000);
+      setTimeout(() => setBobaRain(false), 3000);
+      play('receive');
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: "You summoned me! Here's some extra boba energy for the day!",
+        timestamp: new Date(),
+        products: [],
+      }]);
+      setLoading(false);
+      return;
     }
 
     try {
@@ -632,6 +641,7 @@ function StylistPage() {
         position: 'relative',
         overflow: 'hidden',
         fontFamily: FONT,
+        animation: 'page-fade-in 0.5s ease-out',
       }}
     >
       <img
@@ -715,6 +725,7 @@ function StylistPage() {
           display: 'flex',
           flexDirection: 'column',
           userSelect: resizing ? 'none' : undefined,
+          animation: 'page-slide-up 0.5s ease-out',
         }}
       >
         {!maximized && !minimized && HANDLES.map(({ key, cursor, style }) => (

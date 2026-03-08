@@ -1521,63 +1521,6 @@
   100% { background-position: 200% 0; }
 }
 
-.boba-toast {
-  position: fixed;
-  top: 72px;
-  left: 24px;
-  z-index: 50;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  cursor: pointer;
-  animation: boba-toast-slide-up 350ms ease-out;
-  max-width: 380px;
-}
-
-.boba-toast-avatar {
-  flex-shrink: 0;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.15));
-}
-
-.boba-toast-bubble {
-  background: #F5F0EB;
-  color: #3D2B1F;
-  padding: 10px 16px;
-  border-radius: 16px 16px 16px 4px;
-  font-family: 'Proxima Nova', system-ui, sans-serif;
-  font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1.45;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  word-wrap: break-word;
-}
-
-.boba-toast-hiding {
-  animation: boba-toast-fade-out 1000ms ease-out forwards;
-}
-
-@keyframes boba-toast-slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes boba-toast-fade-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
 /* Screenshot mode — hide navbar & decoration controls */
 body.screenshot-mode .bw-navbar { display: none !important; }
 body.screenshot-mode .deco-delete,
@@ -1615,4 +1558,20 @@ body.screenshot-mode .decoration-layer { pointer-events: none; }
 .planner-screenshot-btn:hover {
   background: rgba(92, 64, 51, 1);
   transform: scale(1.08);
+}
+
+/* Page entrance animations */
+@keyframes page-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes page-slide-up {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes page-pop-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
 }

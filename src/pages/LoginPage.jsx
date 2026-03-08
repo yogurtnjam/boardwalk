@@ -99,6 +99,7 @@ function LoginPage() {
         fontFamily: XP_FONT,
         position: 'relative',
         overflow: 'hidden',
+        animation: 'page-fade-in 0.5s ease-out',
       }}
     >
       <img
@@ -122,6 +123,7 @@ function LoginPage() {
         overflow: 'hidden',
         position: 'relative',
         zIndex: 2,
+        animation: 'page-pop-in 0.4s ease-out',
       }}>
         <div style={{
           background: 'linear-gradient(180deg, #0A246A 0%, #3A6EA5 8%, #4A86C8 40%, #3A6EA5 88%, #0A246A 100%)',

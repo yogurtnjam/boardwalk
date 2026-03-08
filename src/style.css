@@ -1459,12 +1459,14 @@
 
 @keyframes deco-pop-in {
   0%   { transform: scale(0); }
-  70%  { transform: scale(1.15); }
+  50%  { transform: scale(1.15); }
+  75%  { transform: scale(0.95); }
+  90%  { transform: scale(1.05); }
   100% { transform: scale(1); }
 }
 
 .deco-pop-in {
-  animation: deco-pop-in 0.3s ease-out forwards;
+  animation: deco-pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
 .washi-gingham {
@@ -1574,4 +1576,43 @@
     opacity: 0;
     transform: translateY(10px);
   }
+}
+
+/* Screenshot mode — hide navbar & decoration controls */
+body.screenshot-mode .bw-navbar { display: none !important; }
+body.screenshot-mode .deco-delete,
+body.screenshot-mode .deco-resize-handle { display: none !important; }
+body.screenshot-mode .decoration-layer { pointer-events: none; }
+
+/* Enlarged spread for screenshot */
+.book-wrapper.screenshot-spread {
+  width: 1100px;
+  max-width: 96vw;
+  height: 720px;
+  max-height: 88vh;
+}
+
+/* Screenshot button */
+.planner-screenshot-btn {
+  position: absolute;
+  bottom: -48px;
+  right: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(92, 64, 51, 0.75);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+}
+
+.planner-screenshot-btn:hover {
+  background: rgba(92, 64, 51, 1);
+  transform: scale(1.08);
 }

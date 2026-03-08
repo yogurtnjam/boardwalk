@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import html2canvas from 'html2canvas';
 import { cork, plannerCover } from '../images';
 import { play } from '../utils/sounds';
 
@@ -364,7 +365,9 @@ function PlannerPage() {
   const [draggingDeco, setDraggingDeco] = useState(null);
   const [resizingDeco, setResizingDeco] = useState(null);
   const [editingNote, setEditingNote] = useState(null);
+  const [screenshotMode, setScreenshotMode] = useState(false);
 
+  const mainRef = useRef(null);
   const dragOffset = useRef({ x: 0, y: 0 });
   const dragPageRef = useRef(null);
   const resizeStart = useRef({ mouseX: 0, mouseY: 0, initialScale: 1, corner: 'br' });
@@ -390,11 +393,16 @@ function PlannerPage() {
 
   useEffect(() => {
     const handleKey = (e) => {
-      if (e.key === 'Escape') { setSelectedSticker(null); setEditingNote(null); }
+      if (e.key === 'Escape') { setSelectedSticker(null); setEditingNote(null); setScreenshotMode(false); }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle('screenshot-mode', screenshotMode);
+    return () => document.body.classList.remove('screenshot-mode');
+  }, [screenshotMode]);
 
   useEffect(() => {
     if (!draggingDeco) return;
@@ -543,7 +551,7 @@ function PlannerPage() {
     }
     setTimeout(() => {
       setDecorations(prev => prev.map(d => d.uid === newDeco.uid ? { ...d, fresh: false } : d));
-    }, 350);
+    }, 450);
   };
 
   const handleUpdateNote = (decoUid, text) => {
@@ -607,21 +615,49 @@ function PlannerPage() {
     onUpdateNote: handleUpdateNote,
   };
 
+  const takeScreenshot = useCallback(() => {
+    setScreenshotMode(true);
+    // Wait for the enlarged layout to render, then capture
+    setTimeout(async () => {
+      try {
+        const el = mainRef.current;
+        if (!el) return;
+        const canvas = await html2canvas(el, {
+          backgroundColor: '#2a2420',
+          useCORS: true,
+          scale: 2,
+        });
+        const link = document.createElement('a');
+        link.download = `boardwalk-planner-${Date.now()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } catch (err) {
+        console.error('Screenshot failed:', err);
+      }
+    }, 600);
+  }, []);
+
   return (
-    <main style={{
-      backgroundImage: `url(${cork})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-      backgroundAttachment: 'fixed',
-      height: 'calc(100vh - 36px)',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      fontFamily: FONT,
-      position: 'relative',
-    }}>
-      {coverOpen && (
+    <main
+      ref={mainRef}
+      style={{
+        backgroundImage: screenshotMode ? 'none' : `url(${cork})`,
+        backgroundColor: screenshotMode ? '#2a2420' : undefined,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+        height: screenshotMode ? '100vh' : 'calc(100vh - 36px)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: FONT,
+        position: 'relative',
+        cursor: screenshotMode ? 'pointer' : undefined,
+      }}
+      onClick={screenshotMode ? () => setScreenshotMode(false) : undefined}
+    >
+      {coverOpen && !screenshotMode && (
         <StickerToolbar
           activePage={activePage}
           setActivePage={setActivePage}
@@ -632,16 +668,18 @@ function PlannerPage() {
         />
       )}
 
-      <div className={`book-wrapper${!coverOpen ? ' closed' : ''}`}>
-        <div className="book-cover" />
+      <div className={`book-wrapper${!coverOpen ? ' closed' : ''}${screenshotMode ? ' screenshot-spread' : ''}`}>
+        {!screenshotMode && <div className="book-cover" />}
 
-        <div className={`book-cover-page${coverOpen ? ' flipped' : ''}`}
-             onClick={() => !coverOpen && setCoverOpen(true)}>
-          <div className="book-cover-front">
-            <img src={plannerCover} alt="My Planner" className="book-cover-img" />
+        {!screenshotMode && (
+          <div className={`book-cover-page${coverOpen ? ' flipped' : ''}`}
+               onClick={() => !coverOpen && setCoverOpen(true)}>
+            <div className="book-cover-front">
+              <img src={plannerCover} alt="My Planner" className="book-cover-img" />
+            </div>
+            <div className="book-cover-back" />
           </div>
-          <div className="book-cover-back" />
-        </div>
+        )}
 
         <div className="book-inner">
           <div className="book-page book-page-left">
@@ -668,37 +706,71 @@ function PlannerPage() {
           </div>
         </div>
 
-        <button
-          className="planner-nav-btn planner-nav-prev"
-          onClick={handlePrev}
-          disabled={!coverOpen}
-          aria-label="Previous page"
-        >
-          {'\u2039'}
-        </button>
-        <button
-          className="planner-nav-btn planner-nav-next"
-          onClick={handleNext}
-          disabled={coverOpen && currentSpread >= totalSpreads - 1}
-          aria-label="Next page"
-        >
-          {'\u203A'}
-        </button>
+        {!screenshotMode && (
+          <button
+            className="planner-nav-btn planner-nav-prev"
+            onClick={handlePrev}
+            disabled={!coverOpen}
+            aria-label="Previous page"
+          >
+            {'\u2039'}
+          </button>
+        )}
+        {!screenshotMode && (
+          <button
+            className="planner-nav-btn planner-nav-next"
+            onClick={handleNext}
+            disabled={coverOpen && currentSpread >= totalSpreads - 1}
+            aria-label="Next page"
+          >
+            {'\u203A'}
+          </button>
+        )}
+
+        {coverOpen && !screenshotMode && (
+          <button
+            className="planner-screenshot-btn"
+            onClick={(e) => { e.stopPropagation(); takeScreenshot(); }}
+            aria-label="Screenshot mode"
+            title="Screenshot mode"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </button>
+        )}
 
       </div>
 
+      {!screenshotMode && (
+        <div style={{
+          marginTop: '16px',
+          fontSize: '0.8rem',
+          color: '#8B7355',
+          fontFamily: FONT,
+          fontWeight: 500,
+        }}>
+          {!coverOpen
+            ? 'Cover'
+            : items.length > 0
+              ? `Page ${currentSpread + 1} of ${totalSpreads}`
+              : 'Your planner is empty'}
+        </div>
+      )}
+
       <div style={{
-        marginTop: '16px',
-        fontSize: '0.8rem',
-        color: '#8B7355',
+        position: 'absolute',
+        bottom: '16px',
+        right: '24px',
         fontFamily: FONT,
+        fontSize: '0.75rem',
         fontWeight: 500,
+        color: screenshotMode ? 'rgba(255, 255, 255, 0.45)' : 'rgba(139, 115, 85, 0.5)',
+        pointerEvents: 'none',
+        letterSpacing: '0.02em',
       }}>
-        {!coverOpen
-          ? 'Cover'
-          : items.length > 0
-            ? `Page ${currentSpread + 1} of ${totalSpreads}`
-            : 'Your planner is empty'}
+        Made with Boardwalk
       </div>
     </main>
   );

@@ -61,7 +61,7 @@ function ProductCards({ products }) {
 
 function BobaChat({ onClose }) {
   const [messages, setMessages] = useState([
-    { role: 'assistant', content: "Hi! I'm Boba, your personal stylist. Ask me anything about styles, outfits, or the products you're browsing!", products: [] }
+    { role: 'assistant', content: "Hi! I'm Boba, your personal stylist. What are you looking for today?", products: [] }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -150,11 +150,10 @@ function BobaChat({ onClose }) {
     });
   };
 
-  const handleSend = useCallback(async () => {
-    const trimmed = input.trim();
-    if (!trimmed || loading) return;
+  const sendMessage = useCallback(async (text) => {
+    if (!text || loading) return;
 
-    const userMessage = { role: 'user', content: trimmed, products: [] };
+    const userMessage = { role: 'user', content: text, products: [] };
     const updatedMessages = [...messages, userMessage];
     setMessages(updatedMessages);
     setInput('');
@@ -162,7 +161,7 @@ function BobaChat({ onClose }) {
 
     try {
       const formData = new FormData();
-      formData.append('prompt', trimmed);
+      formData.append('prompt', text);
       formData.append('messages', JSON.stringify(
         updatedMessages.map(({ role, content }) => ({ role, content }))
       ));
@@ -197,7 +196,11 @@ function BobaChat({ onClose }) {
     } finally {
       setLoading(false);
     }
-  }, [input, loading, messages, selectedImages]);
+  }, [loading, messages, selectedImages]);
+
+  const handleSend = useCallback(() => {
+    sendMessage(input.trim());
+  }, [input, sendMessage]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {

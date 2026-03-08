@@ -16,6 +16,7 @@ const INITIAL_MESSAGE = {
   content: "Hi there! I'm Boba, your personal stylist! I'm here to help you discover your perfect style. Whether you need outfit ideas, wardrobe advice, or want to find pieces that match your vibe, I've got you covered! What can I help you with today?",
   timestamp: new Date(),
   products: [],
+  quickReplies: ['Casual vibes', 'Date night', 'Under $100', 'Surprise me'],
 };
 
 function formatTime(date) {
@@ -34,6 +35,7 @@ function stripMarkdown(text) {
     .replace(/^\s*\d+\.\s+/gm, '')
     .replace(/\[(.+?)\]\(.+?\)/g, '$1')
     .replace(/\[MEMORY:[^\]]*\]/g, '')
+    .replace(/\[SUGGEST:[^\]]*\]/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -249,6 +251,32 @@ function saveToHistory(msgs) {
   try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(updated)); } catch {}
 }
 
+function BobaRain() {
+  const [drops] = useState(() => Array.from({ length: 14 }, () => ({
+    left: Math.random() * 90 + 2,
+    size: 28 + Math.random() * 16,
+    dur: 2.2 + Math.random() * 1.5,
+    delay: Math.random() * 1.0,
+    spin: Math.round((Math.random() - 0.5) * 40),
+  })));
+  return (
+    <div style={{
+      position: 'absolute', inset: 0, zIndex: 30, pointerEvents: 'none', overflow: 'hidden',
+    }}>
+      {drops.map((d, i) => (
+        <span key={i} style={{
+          position: 'absolute', left: `${d.left}%`, top: '-32px',
+          fontSize: `${d.size}px`,
+          animation: `bf-${i} ${d.dur}s ${d.delay}s linear forwards`,
+        }}>{'\uD83E\uDDCB'}</span>
+      ))}
+      <style>{drops.map((d, i) =>
+        `@keyframes bf-${i}{0%{transform:translateY(0) rotate(0deg);opacity:1}80%{opacity:1}100%{transform:translateY(800px) rotate(${d.spin}deg);opacity:0}}`
+      ).join('')}</style>
+    </div>
+  );
+}
+
 function StylistPage() {
   const { token } = useAuth();
   const [messages, setMessages] = useState(() => loadCurrent() || [INITIAL_MESSAGE]);
@@ -265,6 +293,7 @@ function StylistPage() {
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showHelp, setShowHelp] = useState(false);
+  const [bobaRain, setBobaRain] = useState(false);
 
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [size, setSize] = useState({ w: DEFAULT_W, h: DEFAULT_H });
@@ -479,21 +508,22 @@ function StylistPage() {
     });
   };
 
-  const handleSend = useCallback(async () => {
-    const trimmed = input.trim();
-    const hasImages = pendingImages.length > 0;
-    if ((!trimmed && !hasImages) || loading) return;
+  const sendMessage = useCallback(async (text, images = []) => {
+    if ((!text && images.length === 0) || loading) return;
 
-    const prompt = trimmed || 'What do you think of this outfit?';
-    const imagePreviews = pendingImages.map(img => img.preview);
+    const prompt = text || 'What do you think of this outfit?';
+    const imagePreviews = images.map(img => img.preview);
     const userMsg = { role: 'user', content: prompt, timestamp: new Date(), products: [], images: imagePreviews };
     const updated = [...messages, userMsg];
     setMessages(updated);
     setInput('');
-    const imagesToSend = [...pendingImages];
-    setPendingImages([]);
     setLoading(true);
     play('send');
+
+    if (prompt.trim().toLowerCase() === 'boba') {
+      setBobaRain(true);
+      setTimeout(() => setBobaRain(false), 4000);
+    }
 
     try {
       const formData = new FormData();
@@ -501,7 +531,7 @@ function StylistPage() {
       formData.append('messages', JSON.stringify(updated.map(({ role, content }) => ({ role, content }))));
       if (city) formData.append('location', city);
       if (roastMode) formData.append('roastMode', 'true');
-      for (const img of imagesToSend) {
+      for (const img of images) {
         formData.append('images', img.file);
       }
 
@@ -514,9 +544,10 @@ function StylistPage() {
       const data = await res.json();
       const raw = data.response || data.message || "Hmm, I couldn't think of a response!";
       const products = data.products || [];
+      const quickReplies = data.quickReplies || [];
       play('receive');
       setMessages(prev => [...prev, {
-        role: 'assistant', content: stripMarkdown(raw), timestamp: new Date(), products,
+        role: 'assistant', content: stripMarkdown(raw), timestamp: new Date(), products, quickReplies,
       }]);
 
       if (products.length > 0) {
@@ -544,7 +575,14 @@ function StylistPage() {
     } finally {
       setLoading(false);
     }
-  }, [input, loading, messages, city, roastMode, pendingImages]);
+  }, [loading, messages, city, roastMode, token]);
+
+  const handleSend = useCallback(() => {
+    const trimmed = input.trim();
+    const imagesToSend = [...pendingImages];
+    setPendingImages([]);
+    sendMessage(trimmed, imagesToSend);
+  }, [input, pendingImages, sendMessage]);
 
   const handleRetry = useCallback((retryPrompt) => {
     setMessages(prev => {
@@ -858,8 +896,10 @@ function StylistPage() {
             borderLeft: '2px solid #fff', borderRight: '2px solid #808080',
             borderBottom: '2px solid #808080',
             boxShadow: '2px 2px 10px rgba(0,0,0,0.35), inset 1px 1px 0 #fff',
-            position: 'relative', transition: 'background 0.3s',
+            position: 'relative', transition: 'background 0.3s', overflow: 'hidden',
           }}>
+            {bobaRain && <BobaRain />}
+
             {showHistory && (
               <div style={{
                 position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
@@ -1125,6 +1165,44 @@ function StylistPage() {
               )}
               <div ref={messagesEndRef} />
             </div>
+
+            {!loading && (() => {
+              const lastAssistant = [...messages].reverse().find(m => m.role === 'assistant');
+              const chips = lastAssistant?.quickReplies;
+              if (!chips || chips.length === 0) return null;
+              return (
+                <div style={{
+                  padding: '8px 12px 4px',
+                  display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center',
+                }}>
+                  {chips.map((chip) => (
+                    <button
+                      key={chip}
+                      onClick={() => sendMessage(chip)}
+                      style={{
+                        padding: '5px 12px', fontSize: '0.75rem', fontWeight: 500,
+                        fontFamily: FONT, color: darkMode ? '#e0e0e0' : '#5C4033',
+                        background: darkMode ? '#333' : '#F5F0EB',
+                        border: `1px solid ${darkMode ? '#555' : 'rgba(92, 64, 51, 0.2)'}`,
+                        borderRadius: '999px', cursor: 'pointer',
+                        transition: 'background 0.15s, border-color 0.15s',
+                        whiteSpace: 'nowrap',
+                      }}
+                      onMouseEnter={e => {
+                        e.currentTarget.style.background = darkMode ? '#444' : '#EDE5DA';
+                        e.currentTarget.style.borderColor = darkMode ? '#777' : 'rgba(92, 64, 51, 0.4)';
+                      }}
+                      onMouseLeave={e => {
+                        e.currentTarget.style.background = darkMode ? '#333' : '#F5F0EB';
+                        e.currentTarget.style.borderColor = darkMode ? '#555' : 'rgba(92, 64, 51, 0.2)';
+                      }}
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
 
             {pendingImages.length > 0 && (
               <div style={{

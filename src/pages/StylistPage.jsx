@@ -533,14 +533,28 @@ function StylistPage() {
           localStorage.setItem('boardwalk_suggestions', JSON.stringify(updatedSuggestions));
         } catch {}
       }
-    } catch {
+    } catch (err) {
+      const isNetworkError = err instanceof TypeError;
+      const errorContent = isNetworkError
+        ? "Couldn't reach the server. Check your connection and try again."
+        : "Something went wrong on my end. Try again in a moment.";
       setMessages(prev => [...prev, {
-        role: 'assistant', content: "Oops! I couldn't connect right now. Try again in a moment.", timestamp: new Date(), products: [],
+        role: 'assistant', content: errorContent, timestamp: new Date(), products: [], isError: true, retryPrompt: prompt,
       }]);
     } finally {
       setLoading(false);
     }
   }, [input, loading, messages, city, roastMode, pendingImages]);
+
+  const handleRetry = useCallback((retryPrompt) => {
+    setMessages(prev => {
+      const errorIdx = prev.findLastIndex(m => m.isError);
+      if (errorIdx === -1) return prev;
+      return prev.filter((_, i) => i !== errorIdx && i !== errorIdx - 1);
+    });
+    setInput(retryPrompt);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }, []);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
@@ -1038,6 +1052,18 @@ function StylistPage() {
                           {renderMessageContent(msg.content)}
                         </div>
                         <ProductCards products={msg.products} label={messages[i - 1]?.content || 'Outfit'} darkMode={darkMode} />
+                        {msg.isError && (
+                          <button
+                            onClick={() => handleRetry(msg.retryPrompt)}
+                            style={{
+                              marginTop: '6px', padding: '3px 10px', fontSize: '0.75rem',
+                              background: 'transparent', border: `1px solid ${t.textMuted}`,
+                              borderRadius: '12px', cursor: 'pointer', color: t.textMuted,
+                            }}
+                          >
+                            ↩ Retry
+                          </button>
+                        )}
                         <div style={{ fontSize: '0.65rem', color: t.textMuted, marginTop: '3px' }}>
                           {formatTime(msg.timestamp)}
                         </div>

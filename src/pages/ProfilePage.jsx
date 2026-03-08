@@ -19,7 +19,7 @@ const winBtnBase = {
 
 let nextZ = 1;
 
-function XpWindow({ title, icon, helpText, children }) {
+function XpWindow({ title, icon, helpText, children, style: outerStyle }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -54,6 +54,7 @@ function XpWindow({ title, icon, helpText, children }) {
       zIndex: dragging ? 99999 : myZ || 1,
       position: 'relative',
       userSelect: dragging ? 'none' : undefined,
+      ...outerStyle,
     }}>
       {/* Title bar */}
       <div
@@ -65,11 +66,11 @@ function XpWindow({ title, icon, helpText, children }) {
           cursor: dragging ? 'grabbing' : 'grab',
         }}
       >
-        <div style={{
+        {icon && <div style={{
           width: 16, height: 16, background: '#fff', borderRadius: 2,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontSize: 10, flexShrink: 0,
-        }}>{icon}</div>
+        }}>{icon}</div>}
         <span style={{ color: '#fff', fontSize: 12, fontWeight: 700, flex: 1, fontFamily: 'Tahoma, sans-serif' }}>
           {title}
         </span>
@@ -298,17 +299,17 @@ function ProfilePage() {
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
 
       <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(2, 1fr)',
-        alignItems: 'start',
+        display: 'flex',
         gap: 20,
-        maxWidth: 900,
+        overflowX: 'auto',
+        alignItems: 'start',
+        justifyContent: 'center',
         margin: '0 auto',
-        padding: '0 20px',
+        padding: '0 20px 20px',
       }}>
 
         {/* ═══ ROW 1, LEFT: User Profile ═══ */}
-        <XpWindow title="User Profile" icon="👤" helpText={HELP.profile}>
+        <XpWindow title="User Profile" helpText={HELP.profile} style={{ width: 340, flex: '0 0 340px' }}>
           <div style={{ background: '#ECE9D8' }}>
             <div style={{ padding: '16px 20px', display: 'flex', gap: 16, alignItems: 'center' }}>
               {user?.profilePicture ? (
@@ -410,7 +411,7 @@ function ProfilePage() {
         </XpWindow>
 
         {/* ═══ ROW 1, RIGHT: Style DNA ═══ */}
-        <XpWindow title="Style DNA" icon="🧬" helpText={HELP.dna}>
+        <XpWindow title="Style DNA" helpText={HELP.dna} style={{ width: 340, flex: '0 0 340px' }}>
           {state === 'loading' && (
             <div style={{ textAlign: 'center', padding: '48px 28px' }}>
               <div style={{
@@ -492,7 +493,7 @@ function ProfilePage() {
         </XpWindow>
 
         {/* ═══ ROW 2, LEFT: Preferences ═══ */}
-        <XpWindow title="Preferences" icon="⚙️" helpText={HELP.preferences}>
+        <XpWindow title="Preferences" helpText={HELP.preferences} style={{ width: 340, flex: '0 0 340px' }}>
           <div style={{ padding: '20px 24px' }}>
             <div style={{ marginBottom: 20 }}>
               <div style={fieldLabelStyle}>Preferred Sizes</div>
@@ -603,7 +604,7 @@ function ProfilePage() {
         </XpWindow>
 
         {/* ═══ ROW 2, RIGHT: Your Stats ═══ */}
-        <XpWindow title="Your Stats" icon="📊" helpText={HELP.stats}>
+        <XpWindow title="Your Stats" helpText={HELP.stats} style={{ width: 340, flex: '0 0 340px' }}>
           <div style={{ padding: '16px 24px' }}>
             {[
               { icon: '\u2661', label: 'Outfits Saved', value: outfitsSaved, hint: 'Pin items from Boba' },

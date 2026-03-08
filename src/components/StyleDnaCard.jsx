@@ -1,8 +1,8 @@
 import React, { forwardRef } from 'react';
 
 const FONT = "'Proxima Nova', system-ui, -apple-system, 'Segoe UI', sans-serif";
-const CARD_W = 360;
-const CARD_H = 640;
+const CARD_W = 300;
+const CARD_H = 533;
 
 const BREAKDOWN_COLORS = ['#E85D75', '#5B7A5E', '#D4956A', '#7B68AE', '#4A90A4'];
 

@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import html2canvas from 'html2canvas';
+import { useAuth } from '../context/AuthContext';
 import { cork, plannerCover } from '../images';
 import { play } from '../utils/sounds';
+import { IconClose, IconScissors, IconChevronLeft, IconChevronRight } from '../utils/icons';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 const FONT = "'Proxima Nova', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 let _uid = 0;
@@ -46,7 +49,7 @@ function FilmStrip() {
   );
 }
 
-function ItemPolaroid({ item }) {
+function ItemPolaroid({ item, onBuildAround }) {
   const rotate = item.id ? ((parseInt(item.id, 10) % 5) - 2) : 0;
 
   return (
@@ -98,6 +101,37 @@ function ItemPolaroid({ item }) {
       }}>
         {item.label}
       </div>
+      {item.styledAround && (
+        <div style={{
+          marginTop: '2px',
+          fontFamily: FONT,
+          fontSize: '0.6rem',
+          fontStyle: 'italic',
+          color: '#4CAF50',
+        }}>
+          styled around {item.styledAround}
+        </div>
+      )}
+      {onBuildAround && (
+        <button
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onBuildAround(item); }}
+          style={{
+            marginTop: '8px',
+            padding: '4px 12px',
+            fontSize: '0.65rem',
+            fontWeight: 600,
+            fontFamily: FONT,
+            borderRadius: '999px',
+            border: '1px solid rgba(92, 64, 51, 0.3)',
+            background: 'rgba(255, 248, 240, 0.9)',
+            color: '#5C4033',
+            cursor: 'pointer',
+            transition: 'background 0.15s, border-color 0.15s',
+          }}
+        >
+          Build around this
+        </button>
+      )}
     </div>
   );
 }
@@ -152,7 +186,7 @@ function PlacedDecoration({ deco, onDragStart, onDelete, onResizeStart, editingN
         onClick={(e) => { e.stopPropagation(); onDelete(deco.uid); }}
         aria-label="Delete decoration"
       >
-        {'\u00D7'}
+        <IconClose size={10} />
       </button>
       <div className="deco-resize-handle deco-resize-tl" onMouseDown={(e) => { e.stopPropagation(); onResizeStart(e, deco.uid, 'tl'); }} />
       <div className="deco-resize-handle deco-resize-bl" onMouseDown={(e) => { e.stopPropagation(); onResizeStart(e, deco.uid, 'bl'); }} />
@@ -233,7 +267,7 @@ function StickerToolbar({ activePage, setActivePage, selectedSticker, onSelectSt
           onClick={() => setToolbarOpen(true)}
           aria-label="Expand sticker toolbar"
         >
-          {'\u2702'} Tools
+          <><IconScissors size={12} /> Tools</>
         </button>
       ) : (
         <div className="sticker-toolbar">
@@ -310,7 +344,7 @@ function StickerToolbar({ activePage, setActivePage, selectedSticker, onSelectSt
             onClick={() => setToolbarOpen(false)}
             aria-label="Collapse sticker toolbar"
           >
-            {'\u00D7'}
+            <IconClose size={10} />
           </button>
         </div>
       )}
@@ -318,7 +352,7 @@ function StickerToolbar({ activePage, setActivePage, selectedSticker, onSelectSt
   );
 }
 
-function PageContent({ item, side, pageIndex }) {
+function PageContent({ item, side, pageIndex, onBuildAround }) {
   if (!item) {
     return (
       <div className="planner-empty">
@@ -344,13 +378,15 @@ function PageContent({ item, side, pageIndex }) {
         right: '8%',
         bottom: '10%',
       }}>
-        <ItemPolaroid item={item} />
+        <ItemPolaroid item={item} onBuildAround={onBuildAround} />
       </div>
     </div>
   );
 }
 
 function PlannerPage() {
+  const navigate = useNavigate();
+  const { token } = useAuth();
   const [items, setItems] = useState([]);
   const [currentSpread, setCurrentSpread] = useState(0);
   const [flipClass, setFlipClass] = useState(false);
@@ -367,29 +403,65 @@ function PlannerPage() {
   const [editingNote, setEditingNote] = useState(null);
   const [screenshotMode, setScreenshotMode] = useState(false);
 
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [publishTitle, setPublishTitle] = useState('');
+  const [publishing, setPublishing] = useState(false);
+  const [publishResult, setPublishResult] = useState(null);
+
   const mainRef = useRef(null);
   const dragOffset = useRef({ x: 0, y: 0 });
   const dragPageRef = useRef(null);
   const resizeStart = useRef({ mouseX: 0, mouseY: 0, initialScale: 1, corner: 'br' });
 
+  //load planner data: API is source of truth, localStorage is cache
   useEffect(() => {
+    //load from cache immediately for fast render
     try {
-      const stored = JSON.parse(localStorage.getItem('boardwalk_planner_outfits') || '[]');
-      setItems(stored);
+      const cachedItems = JSON.parse(localStorage.getItem('boardwalk_planner_outfits') || '[]');
+      if (cachedItems.length) setItems(cachedItems);
+      const cachedDecos = JSON.parse(localStorage.getItem('boardwalk_planner_decorations') || '[]');
+      if (cachedDecos.length) setDecorations(cachedDecos);
     } catch {}
-  }, []);
 
-  useEffect(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem('boardwalk_planner_decorations') || '[]');
-      setDecorations(stored);
-    } catch {}
-  }, []);
+    //then fetch from API and overwrite
+    if (!token) return;
+    fetch(`${API_URL}/api/planner`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.outfits) {
+          setItems(data.outfits);
+          localStorage.setItem('boardwalk_planner_outfits', JSON.stringify(data.outfits));
+        }
+        if (data.decorations) {
+          setDecorations(data.decorations);
+          localStorage.setItem('boardwalk_planner_decorations', JSON.stringify(data.decorations));
+        }
+      })
+      .catch(() => {});
+  }, [token]);
+
+  const saveTimerRef = useRef(null);
 
   const persistDecorations = useCallback((decos) => {
     const toSave = decos.map(({ fresh, ...rest }) => rest);
     localStorage.setItem('boardwalk_planner_decorations', JSON.stringify(toSave));
-  }, []);
+
+    // Debounce API save to avoid spamming during drag/resize
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      if (!token) return;
+      fetch(`${API_URL}/api/planner/decorations`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ decorations: toSave }),
+      }).catch(() => {});
+    }, 800);
+  }, [token]);
 
   useEffect(() => {
     const handleKey = (e) => {
@@ -598,6 +670,18 @@ function PlannerPage() {
     });
   };
 
+  const handleBuildAround = useCallback((item) => {
+    const trigger = {
+      title: item.title,
+      thumbnail: item.thumbnail,
+      price: item.price,
+      link: item.link,
+      label: item.label,
+    };
+    localStorage.setItem('boardwalk_reverse_style_trigger', JSON.stringify(trigger));
+    navigate('/stylist');
+  }, [navigate]);
+
   const leftItem = items[currentSpread * 2] || null;
   const rightItem = items[currentSpread * 2 + 1] || null;
   const nextLeftItem = items[(currentSpread + 1) * 2] || null;
@@ -636,6 +720,69 @@ function PlannerPage() {
       }
     }, 600);
   }, []);
+
+  const handlePublish = useCallback(async () => {
+    if (!token || publishing) return;
+    setPublishing(true);
+    setPublishResult(null);
+    try {
+      // Hide modal during capture so it doesn't appear in the screenshot
+      setShowPublishModal(false);
+      await new Promise((r) => setTimeout(r, 100));
+
+      const el = mainRef.current;
+      let previewImage = '';
+      if (el) {
+        const bookEl = el.querySelector('.book-inner');
+        const canvas = await html2canvas(bookEl || el, {
+          backgroundColor: null,
+          useCORS: true,
+          scale: 0.5,
+        });
+        previewImage = canvas.toDataURL('image/jpeg', 0.6);
+      }
+
+      // Re-show modal
+      setShowPublishModal(true);
+
+      const spreadItems = [];
+      const leftItem = items[currentSpread * 2];
+      const rightItem = items[currentSpread * 2 + 1];
+      if (leftItem) spreadItems.push({ ...leftItem, side: 'left' });
+      if (rightItem) spreadItems.push({ ...rightItem, side: 'right' });
+
+      const spreadDecos = decorations
+        .filter((d) => d.spreadIndex === currentSpread && d.type !== 'photo')
+        .map(({ fresh, uid, src, ...rest }) => rest);
+
+      const res = await fetch(`${API_URL}/api/gallery`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: publishTitle || 'My Spread',
+          spreadIndex: currentSpread,
+          items: spreadItems,
+          decorations: spreadDecos,
+          previewImage,
+        }),
+      });
+
+      if (!res.ok) throw new Error('Publish failed');
+      setPublishResult('success');
+      setTimeout(() => {
+        setShowPublishModal(false);
+        setPublishResult(null);
+        setPublishTitle('');
+      }, 1500);
+    } catch (err) {
+      console.error('Publish error:', err);
+      setPublishResult('error');
+    }
+    setPublishing(false);
+  }, [token, publishing, items, decorations, currentSpread, publishTitle]);
 
   return (
     <main
@@ -684,24 +831,24 @@ function PlannerPage() {
 
         <div className="book-inner">
           <div className="book-page book-page-left">
-            <PageContent item={leftItem} side="left" pageIndex={currentSpread} />
+            <PageContent item={leftItem} side="left" pageIndex={currentSpread} onBuildAround={handleBuildAround} />
             <DecorationLayer {...decoLayerProps} spreadIndex={currentSpread} side="left" />
           </div>
 
           <div className="book-pages-container">
             <div className={`flip-page${flipClass ? ' flipped' : ''}${noTransition ? ' no-transition' : ''}`}>
               <div className="flip-page-front book-page book-page-right">
-                <PageContent item={rightItem} side="right" pageIndex={currentSpread} />
+                <PageContent item={rightItem} side="right" pageIndex={currentSpread} onBuildAround={handleBuildAround} />
                 <DecorationLayer {...decoLayerProps} spreadIndex={currentSpread} side="right" />
               </div>
               <div className="flip-page-back book-page book-page-left">
-                <PageContent item={nextLeftItem} side="left" pageIndex={currentSpread + 1} />
+                <PageContent item={nextLeftItem} side="left" pageIndex={currentSpread + 1} onBuildAround={handleBuildAround} />
                 <DecorationLayer {...decoLayerProps} spreadIndex={currentSpread + 1} side="left" />
               </div>
             </div>
 
             <div className="book-page book-page-right" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0 }}>
-              <PageContent item={nextRightItem} side="right" pageIndex={currentSpread + 1} />
+              <PageContent item={nextRightItem} side="right" pageIndex={currentSpread + 1} onBuildAround={handleBuildAround} />
               <DecorationLayer {...decoLayerProps} spreadIndex={currentSpread + 1} side="right" />
             </div>
           </div>
@@ -714,7 +861,7 @@ function PlannerPage() {
             disabled={!coverOpen}
             aria-label="Previous page"
           >
-            {'\u2039'}
+            <IconChevronLeft size={14} />
           </button>
         )}
         {!screenshotMode && (
@@ -724,22 +871,38 @@ function PlannerPage() {
             disabled={coverOpen && currentSpread >= totalSpreads - 1}
             aria-label="Next page"
           >
-            {'\u203A'}
+            <IconChevronRight size={14} />
           </button>
         )}
 
         {coverOpen && !screenshotMode && (
-          <button
-            className="planner-screenshot-btn"
-            onClick={(e) => { e.stopPropagation(); takeScreenshot(); }}
-            aria-label="Screenshot mode"
-            title="Screenshot mode"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-          </button>
+          <div style={{ position: 'absolute', bottom: -42, right: 0, display: 'flex', gap: 6 }}>
+            <button
+              className="planner-screenshot-btn"
+              onClick={(e) => { e.stopPropagation(); takeScreenshot(); }}
+              aria-label="Screenshot mode"
+              title="Screenshot mode"
+              style={{ position: 'static' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </button>
+            <button
+              className="planner-screenshot-btn"
+              onClick={(e) => { e.stopPropagation(); setShowPublishModal(true); }}
+              aria-label="Publish to Gallery"
+              title="Publish to Gallery"
+              style={{ position: 'static' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+                <polyline points="16 6 12 2 8 6"/>
+                <line x1="12" y1="2" x2="12" y2="15"/>
+              </svg>
+            </button>
+          </div>
         )}
 
       </div>
@@ -773,6 +936,102 @@ function PlannerPage() {
       }}>
         Made with Boardwalk
       </div>
+
+      {/* Publish to Gallery Modal */}
+      {showPublishModal && (
+        <div
+          onClick={() => { if (!publishing) { setShowPublishModal(false); setPublishResult(null); } }}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 100000,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ display: 'flex', flexDirection: 'column', width: 320 }}
+          >
+            {/* Title bar */}
+            <div style={{
+              background: 'linear-gradient(180deg, #0A246A 0%, #3A6EA5 8%, #4A86C8 40%, #3A6EA5 88%, #0A246A 100%)',
+              padding: '4px 6px', borderRadius: '8px 8px 0 0',
+              display: 'flex', alignItems: 'center',
+            }}>
+              <span style={{ color: '#fff', fontSize: 12, fontWeight: 700, fontFamily: 'Tahoma, sans-serif', flex: 1 }}>
+                Publish to Gallery
+              </span>
+              <button
+                onClick={() => { if (!publishing) { setShowPublishModal(false); setPublishResult(null); } }}
+                style={{
+                  width: 18, height: 18, borderRadius: 2,
+                  background: 'linear-gradient(180deg, #E08356 0%, #C0513C 100%)',
+                  border: 'none', color: '#fff', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 12,
+                }}
+              >
+                <IconClose size={9} />
+              </button>
+            </div>
+            {/* Body */}
+            <div style={{
+              background: '#ECE9D8', padding: '20px 24px',
+              borderLeft: '2px solid #fff', borderRight: '2px solid #808080',
+              borderBottom: '2px solid #808080',
+            }}>
+              {publishResult === 'success' ? (
+                <div style={{ textAlign: 'center', padding: '12px 0' }}>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: '#4CAF50', marginBottom: 6 }}>Published!</div>
+                  <div style={{ fontSize: 12, color: '#666' }}>Your spread is now in the gallery.</div>
+                </div>
+              ) : (
+                <>
+                  <div style={{ fontSize: 12, color: '#333', marginBottom: 8, fontFamily: 'Tahoma, sans-serif', fontWeight: 600 }}>
+                    Give your spread a title:
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={publishTitle}
+                    onChange={(e) => setPublishTitle(e.target.value)}
+                    placeholder="My Spread"
+                    style={{
+                      width: '100%', padding: '8px 10px', fontSize: 13,
+                      border: '1.5px solid #7F9DB9', background: '#fff',
+                      fontFamily: FONT, boxSizing: 'border-box',
+                      marginBottom: 12, outline: 'none',
+                    }}
+                  />
+                  {publishResult === 'error' && (
+                    <div style={{ fontSize: 11, color: '#c0513c', marginBottom: 8 }}>
+                      Something went wrong. Please try again.
+                    </div>
+                  )}
+                  <div style={{ fontSize: 11, color: '#888', marginBottom: 14, lineHeight: 1.5 }}>
+                    This will capture a preview of your current spread and publish it to the public gallery. One post per account — re-publishing replaces your old post.
+                  </div>
+                  <button
+                    onClick={handlePublish}
+                    disabled={publishing}
+                    style={{
+                      width: '100%', padding: '9px 0', fontSize: 12, fontWeight: 600,
+                      fontFamily: 'Tahoma, sans-serif',
+                      background: publishing ? '#bbb' : '#316AC5',
+                      color: '#fff', border: '1px solid #003C74',
+                      borderRadius: 3, cursor: publishing ? 'default' : 'pointer',
+                      boxShadow: '1px 1px 0 #fff inset',
+                    }}
+                  >
+                    {publishing ? 'Publishing...' : 'Publish'}
+                  </button>
+                </>
+              )}
+            </div>
+            {/* Bottom chrome */}
+            <div style={{ height: 3, background: 'linear-gradient(180deg, #808080, #404040)', borderRadius: '0 0 4px 4px' }} />
+          </div>
+        </div>
+      )}
     </main>
   );
 }

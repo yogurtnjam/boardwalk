@@ -3,132 +3,13 @@ import { Link } from 'react-router-dom';
 import html2canvas from 'html2canvas';
 import { useAuth } from '../context/AuthContext';
 import StyleDnaCard from '../components/StyleDnaCard';
+import XpWindow from '../components/XpWindow';
 import { cork, boardwalk } from '../images';
+import { IconHeart, IconClipboard, IconChat, IconStar } from '../utils/icons';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9090';
 const FONT = "'Proxima Nova', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-/* ── XP window chrome ── */
-const winBtnBase = {
-  width: 21, height: 21, borderRadius: 3,
-  background: 'linear-gradient(180deg, #3C8FD2 0%, #2A6EAF 100%)',
-  color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  borderTop: '1px solid #fff', borderLeft: '1px solid #fff',
-  borderRight: '1px solid #1a4a7a', borderBottom: '1px solid #1a4a7a',
-};
-
-let nextZ = 1;
-
-function XpWindow({ title, icon, helpText, children, style: outerStyle }) {
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
-  const [myZ, setMyZ] = useState(0);
-  const dragStart = useRef({ mouseX: 0, mouseY: 0, startX: 0, startY: 0 });
-
-  const onTitleMouseDown = (e) => {
-    if (e.target.closest('[data-no-drag]')) return;
-    setMyZ(++nextZ);
-    dragStart.current = { mouseX: e.clientX, mouseY: e.clientY, startX: offset.x, startY: offset.y };
-    setDragging(true);
-  };
-
-  useEffect(() => {
-    if (!dragging) return;
-    const onMove = (e) => {
-      setOffset({
-        x: dragStart.current.startX + e.clientX - dragStart.current.mouseX,
-        y: dragStart.current.startY + e.clientY - dragStart.current.mouseY,
-      });
-    };
-    const onUp = () => setDragging(false);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
-  }, [dragging]);
-
-  return (
-    <div style={{
-      display: 'flex', flexDirection: 'column',
-      transform: `translate(${offset.x}px, ${offset.y}px)`,
-      zIndex: dragging ? 99999 : myZ || 1,
-      position: 'relative',
-      userSelect: dragging ? 'none' : undefined,
-      ...outerStyle,
-    }}>
-      {/* Title bar */}
-      <div
-        onMouseDown={onTitleMouseDown}
-        style={{
-          background: 'linear-gradient(180deg, #0A246A 0%, #3A6EA5 8%, #4A86C8 40%, #3A6EA5 88%, #0A246A 100%)',
-          padding: '3px 4px', display: 'flex', alignItems: 'center', gap: 4,
-          borderRadius: '8px 8px 0 0', userSelect: 'none',
-          cursor: dragging ? 'grabbing' : 'grab',
-        }}
-      >
-        {icon && <div style={{
-          width: 16, height: 16, background: '#fff', borderRadius: 2,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 10, flexShrink: 0,
-        }}>{icon}</div>}
-        <span style={{ color: '#fff', fontSize: 12, fontWeight: 700, flex: 1, fontFamily: 'Tahoma, sans-serif' }}>
-          {title}
-        </span>
-        <div data-no-drag="1" style={{ display: 'flex', gap: 2 }}>
-          <div
-            onClick={() => setShowHelp((h) => !h)}
-            style={{ ...winBtnBase, fontSize: 12, lineHeight: '12px', fontWeight: 700, cursor: 'pointer' }}
-            title="Help"
-          >?</div>
-          <div style={{ ...winBtnBase, fontSize: 14, lineHeight: '14px' }}>_</div>
-          <div style={{ ...winBtnBase, fontSize: 11, lineHeight: '11px' }}>□</div>
-          <div style={{
-            ...winBtnBase,
-            background: 'linear-gradient(180deg, #E08356 0%, #C0513C 100%)',
-            fontSize: 13, lineHeight: '13px',
-            borderRight: '1px solid #8a2010', borderBottom: '1px solid #8a2010',
-          }}>✕</div>
-        </div>
-      </div>
-      {/* Content */}
-      <div style={{
-        background: '#fff',
-        borderLeft: '2px solid #fff', borderRight: '2px solid #808080',
-        borderBottom: '2px solid #808080',
-        boxShadow: '2px 2px 10px rgba(0,0,0,0.35), inset 1px 1px 0 #fff',
-        overflow: 'hidden',
-      }}>
-        {showHelp ? (
-          <div>
-            <div style={{
-              padding: '8px 14px', borderBottom: '1px solid #ACA899',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: '#ECE9D8',
-            }}>
-              <span style={{ fontWeight: 600, fontSize: 13, fontFamily: 'Tahoma, sans-serif' }}>About this window</span>
-              <button
-                onClick={() => setShowHelp(false)}
-                style={{
-                  width: 20, height: 20, borderRadius: 2,
-                  border: '1px solid #808080', background: '#ECE9D8',
-                  cursor: 'pointer', fontSize: 12,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#333',
-                }}
-              >{'\u2715'}</button>
-            </div>
-            <div style={{ padding: 20, fontSize: 13, lineHeight: 1.7, color: '#333', fontFamily: 'Tahoma, sans-serif', minHeight: 120 }}>
-              {helpText}
-            </div>
-          </div>
-        ) : children}
-      </div>
-      {/* Bottom chrome */}
-      <div style={{ height: 3, background: 'linear-gradient(180deg, #808080, #404040)', borderRadius: '0 0 4px 4px' }} />
-    </div>
-  );
-}
-
-/* ── Shared style objects ── */
 const fieldLabelStyle = { fontSize: 13, color: '#333', fontWeight: 600, marginBottom: 8 };
 
 const actionBtnStyle = {
@@ -203,11 +84,28 @@ function ProfilePage() {
     finally { setPrefsSaving(false); }
   };
 
-  // Stats
+  // Stats — fetch from API, fall back to localStorage cache
   const outfitsSaved = user?.savedOutfits?.length || 0;
-  const plannerItems = (() => { try { return JSON.parse(localStorage.getItem('boardwalk_planner_outfits') || '[]').length; } catch { return 0; } })();
+  const [plannerItems, setPlannerItems] = useState(0);
+  const [stickersPlaced, setStickersPlaced] = useState(0);
   const bobaConversations = (() => { try { const h = JSON.parse(localStorage.getItem('boardwalk_chat_history') || '[]').length; return h + (localStorage.getItem('boardwalk_chat_current') ? 1 : 0); } catch { return 0; } })();
-  const stickersPlaced = (() => { try { return JSON.parse(localStorage.getItem('boardwalk_planner_decorations') || '[]').filter((d) => d.type === 'sticker').length; } catch { return 0; } })();
+
+  useEffect(() => {
+    // Load from cache first
+    try {
+      setPlannerItems(JSON.parse(localStorage.getItem('boardwalk_planner_outfits') || '[]').length);
+      setStickersPlaced(JSON.parse(localStorage.getItem('boardwalk_planner_decorations') || '[]').filter((d) => d.type === 'sticker').length);
+    } catch {}
+    // Then fetch from API
+    if (!token) return;
+    fetch(`${API_URL}/api/planner`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.outfits) setPlannerItems(data.outfits.length);
+        if (data.decorations) setStickersPlaced(data.decorations.filter((d) => d.type === 'sticker').length);
+      })
+      .catch(() => {});
+  }, [token]);
   const memberSince = user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : null;
 
   const styleTags = (() => {
@@ -609,15 +507,15 @@ function ProfilePage() {
         <XpWindow title="Your Stats" helpText={HELP.stats} style={{ width: 340, flex: '0 0 340px' }}>
           <div style={{ padding: '16px 24px' }}>
             {[
-              { icon: '\u2661', label: 'Outfits Saved', value: outfitsSaved, hint: 'Pin items from Boba' },
-              { icon: '\u2610', label: 'Items in Planner', value: plannerItems, hint: 'Save looks to your planner' },
-              { icon: '\u25CB', label: 'Chats with Boba', value: bobaConversations, hint: 'Start a conversation' },
-              { icon: '\u2606', label: 'Stickers Placed', value: stickersPlaced, hint: 'Decorate your planner' },
+              { icon: <IconHeart size={16} />, label: 'Outfits Saved', value: outfitsSaved, hint: 'Pin items from Boba' },
+              { icon: <IconClipboard size={16} />, label: 'Items in Planner', value: plannerItems, hint: 'Save looks to your planner' },
+              { icon: <IconChat size={16} />, label: 'Chats with Boba', value: bobaConversations, hint: 'Start a conversation' },
+              { icon: <IconStar size={16} />, label: 'Stickers Placed', value: stickersPlaced, hint: 'Decorate your planner' },
             ].map((stat, i, arr) => (
               <div key={stat.label}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 16, color: '#888' }}>{stat.icon}</span>
+                    <span style={{ display: 'inline-flex', color: '#888' }}>{stat.icon}</span>
                     <div>
                       <div style={{ fontSize: 14, color: '#333' }}>{stat.label}</div>
                       {stat.value === 0 && <div style={{ fontSize: 11, color: '#aaa', fontStyle: 'italic' }}>{stat.hint}</div>}

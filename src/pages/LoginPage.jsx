@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { cork, boardwalk, welcomeBack } from '../images';
 import { IconClose, IconMinimize, IconMaximize } from '../utils/icons';
 
@@ -36,6 +38,8 @@ function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const { login, register } = useAuth();
 
   const handleGoogleSignIn = () => {
     window.location.href = `${API_URL}/auth/google`;
@@ -47,21 +51,12 @@ function LoginPage() {
     setLoading(true);
 
     try {
-      const endpoint = isRegister ? '/auth/register' : '/auth/login';
-      const body = isRegister ? { name, email, password } : { email, password };
-
-      const res = await fetch(`${API_URL}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Something went wrong');
-
-      localStorage.setItem('boardwalk_token', data.token);
-      localStorage.setItem('boardwalk_just_logged_in', 'true');
-      window.location.href = '/';
+      if (isRegister) {
+        await register(name, email, password);
+      } else {
+        await login(email, password);
+      }
+      navigate('/');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -210,7 +205,7 @@ function LoginPage() {
                 {isRegister ? 'Email:' : 'Username:'}
               </label>
               <input
-                type="email"
+                type={isRegister ? 'email' : 'text'}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 style={xpInputStyle}

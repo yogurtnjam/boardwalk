@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
   const validateToken = useCallback(async (jwt) => {
     console.log('[Auth] validateToken called');
     try {
-      const res = await fetch(`${API_URL}/api/auth/me`, {
+      const res = await fetch(`${API_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${jwt}` },
       });
       if (!res.ok) throw new Error('Invalid token');
@@ -44,6 +44,21 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const init = async () => {
+      // Check for token from Google OAuth redirect (/?token=xxx)
+      const params = new URLSearchParams(window.location.search);
+      const urlToken = params.get('token');
+
+      if (urlToken) {
+        console.log('[Auth] found token in URL (OAuth redirect)');
+        window.history.replaceState({}, '', window.location.pathname);
+        const valid = await validateToken(urlToken);
+        if (valid) {
+          localStorage.setItem('boardwalk_just_logged_in', 'true');
+          setLoading(false);
+          return;
+        }
+      }
+
       const storedToken = localStorage.getItem('boardwalk_token');
       if (storedToken) {
         console.log('[Auth] found token in localStorage');
@@ -57,28 +72,43 @@ export function AuthProvider({ children }) {
     init();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Called after Google Sign-In succeeds on the frontend — sends id_token to backend
-  const loginWithGoogle = useCallback(async (idToken) => {
-    const res = await fetch(`${API_URL}/api/auth/google`, {
+  const login = useCallback(async (email, password) => {
+    const res = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
+      body: JSON.stringify({ email, password }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Google sign-in failed');
+      throw new Error(err.error || 'Login failed');
     }
-    const { token: jwt, user: userData, isNewUser } = await res.json();
+    const { token: jwt, user: userData } = await res.json();
     localStorage.setItem('boardwalk_token', jwt);
     localStorage.setItem('boardwalk_just_logged_in', 'true');
     setToken(jwt);
     setUser(userData);
-    return { isNewUser };
+  }, []);
+
+  const register = useCallback(async (name, email, password) => {
+    const res = await fetch(`${API_URL}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Registration failed');
+    }
+    const { token: jwt, user: userData } = await res.json();
+    localStorage.setItem('boardwalk_token', jwt);
+    localStorage.setItem('boardwalk_just_logged_in', 'true');
+    setToken(jwt);
+    setUser(userData);
   }, []);
 
   const logout = useCallback(() => {
     if (token) {
-      fetch(`${API_URL}/api/auth/logout`, {
+      fetch(`${API_URL}/auth/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => {});
@@ -95,7 +125,8 @@ export function AuthProvider({ children }) {
     token,
     isAuthenticated: !!user,
     loading,
-    loginWithGoogle,
+    login,
+    register,
     logout,
   };
 

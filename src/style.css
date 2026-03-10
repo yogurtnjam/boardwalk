@@ -724,7 +724,7 @@
   transform-origin: left center;
   -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
-  transition: transform 0.8s ease-in-out, width 0.8s ease-in-out;
+  transition: transform 0.8s ease-in-out, width 0.8s ease-in-out, visibility 0s 0s;
   z-index: 10;
   cursor: pointer;
   border-radius: 8px;
@@ -734,6 +734,9 @@
   width: 50%;
   transform: rotateY(-180deg);
   pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: transform 0.8s ease-in-out, width 0.8s ease-in-out, visibility 0s 0.8s, opacity 0s 0.8s;
 }
 
 .book-cover-front,

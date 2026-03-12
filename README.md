@@ -8,7 +8,7 @@ Boardwalk helps you find shoppable pieces from emerging brands that match your a
 
 | | URL |
 |---|---|
-| **Frontend** | https://project-boardwalk.onrender.com |
+| **Frontend** | https://project-boardwalk-hrjp.onrender.com/ |
 | **API server** | https://project-api-boardwalk.onrender.com |
 
 ---

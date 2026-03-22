@@ -171,6 +171,10 @@ The frontend is deployed on Render as a static site, configured via `render.yaml
 
 Environment variables (`VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID`) are set in the Render dashboard rather than committed to the repo.
 
+## Development Tools
+This project was built with assistance from Claude and AI stylist agent (Boba) uses the Anthropic API with 
+tool-use for outfit generation and style preference extraction.
+
 ---
 
 ## Authors

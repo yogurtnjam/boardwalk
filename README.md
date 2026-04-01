@@ -1,4 +1,5 @@
-# Boardwalk — Fashion Discovery Platform
+# Boardwalk — Peronal Stylist AI Agent and Fashion Discovery Platform
+### Youmi J, Rahee S, Olivia C, and Lui K, March 2026 | CS 52 Full-stack Development 
 
 ![Boardwalk Cover](Images/Boardwalk-Cover.jpg)
 
